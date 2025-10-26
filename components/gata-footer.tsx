@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { motion } from "framer-motion"
 import { Mail, Phone, MapPin, Facebook, Instagram, Twitter } from "lucide-react"
 
@@ -17,8 +18,14 @@ export function GataFooter() {
             viewport={{ once: true }}
           >
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-eastern-blue-500 to-eastern-blue-600 flex items-center justify-center text-white font-bold">
-                G
+              <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-md">
+                <Image
+                  src="/logo/logo.png"
+                  alt="GATA Logo"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 object-contain"
+                />
               </div>
               <span className="font-bold text-eastern-blue-900 text-lg">GATA</span>
             </div>

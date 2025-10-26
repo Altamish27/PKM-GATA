@@ -309,7 +309,7 @@ export default function EducationPage() {
               Gunakan GATA untuk mendapatkan rekomendasi menu MPASI yang personal dan terukur berdasarkan kebutuhan gizi
               anak Anda.
             </p>
-            <Link href="/input-data">
+            <Link href="/menu-plan">
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                 <Button className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white font-bold px-10 py-6 text-lg rounded-full shadow-lg hover:shadow-eastern-blue-500/50">
                   Mulai Sekarang

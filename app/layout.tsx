@@ -1,14 +1,9 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { Poppins } from "next/font/google"
 import "./globals.css"
 import { GataHeader } from "@/components/gata-header"
 import { GataFooter } from "@/components/gata-footer"
-
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-})
+import { AuthProvider } from "@/hooks/use-auth"
 
 export const metadata: Metadata = {
   title: "GATA - Panduan MPASI Cerdas",
@@ -23,10 +18,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id">
-      <body className={poppins.className}>
-        <GataHeader />
-        {children}
-        <GataFooter />
+      <body className="font-inter">
+        <AuthProvider>
+          <GataHeader />
+          {children}
+          <GataFooter />
+        </AuthProvider>
       </body>
     </html>
   )

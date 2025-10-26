@@ -1,10 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { motion } from "framer-motion"
+import Image from "next/image"
+import { motion, useScroll, useTransform } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Apple, BookOpen, Heart, ChevronRight, Sparkles, Users, Leaf, ArrowRight, MessageCircle } from "lucide-react"
-import { useState } from "react"
+import { useState, useRef } from "react"
 
 export default function Home() {
   const [chatOpen, setChatOpen] = useState(false)
@@ -69,46 +70,88 @@ export default function Home() {
 }
 
 function HeroSection() {
+  const ref = useRef(null)
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start start", "end start"]
+  })
+  
+  // Transform untuk gambar atas (bergerak ke bawah dan ke kanan saat scroll)
+  const topImageY = useTransform(scrollYProgress, [0, 1], [0, 800])
+  const topImageX = useTransform(scrollYProgress, [0, 1], [0, 300])
+  const topImageRotate = useTransform(scrollYProgress, [0, 1], [0, 720]) // 2 putaran penuh
+  
+  // Transform untuk gambar bawah (bergerak ke atas dan ke kiri saat scroll)
+  const bottomImageY = useTransform(scrollYProgress, [0, 1], [0, -800])
+  const bottomImageX = useTransform(scrollYProgress, [0, 1], [0, -300])
+  const bottomImageRotate = useTransform(scrollYProgress, [0, 1], [0, -720]) // 2 putaran penuh terbalik
+
   const galleryImages = [
-    { position: "top-left", emoji: "🥕" },
-    { position: "top-right", emoji: "🍗" },
-    { position: "bottom-left", emoji: "🍲" },
-    { position: "bottom-right", emoji: "🥜" },
+    { 
+      position: "top-left", 
+      image: "/mpasi/1.png", 
+      alt: "MPASI Sehat 1", 
+      transforms: { 
+        y: topImageY,
+        x: topImageX, 
+        rotate: topImageRotate
+      } 
+    },
+    { 
+      position: "bottom-right", 
+      image: "/mpasi/2.png", 
+      alt: "MPASI Sehat 2", 
+      transforms: { 
+        y: bottomImageY,
+        x: bottomImageX, 
+        rotate: bottomImageRotate
+      } 
+    },
   ]
 
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-20">
+    <section ref={ref} className="relative min-h-screen flex items-center justify-center overflow-hidden pt-20">
       <div className="absolute inset-0 bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute inset-0 bg-grid-pattern"></div>
         </div>
       </div>
 
-      {/* Animasi Galeri - Bergantian */}
+      {/* Animasi Galeri dengan Parallax */}
       <div className="absolute inset-0 pointer-events-none">
         {galleryImages.map((img, idx) => (
           <motion.div
             key={idx}
-            className={`absolute w-24 h-24 md:w-32 md:h-32 rounded-2xl bg-white shadow-xl border-4 border-eastern-blue-200 flex items-center justify-center text-5xl md:text-6xl
+            style={{ 
+              y: img.transforms.y,
+              x: img.transforms.x,
+              rotate: img.transforms.rotate
+            }}
+            className={`absolute w-24 h-24 md:w-32 md:h-32 rounded-2xl bg-white shadow-xl border-4 border-eastern-blue-200 flex items-center justify-center overflow-hidden
               ${img.position === "top-left" ? "top-10 left-5 md:top-20 md:left-10" : ""}
-              ${img.position === "top-right" ? "top-10 right-5 md:top-20 md:right-10" : ""}
-              ${img.position === "bottom-left" ? "bottom-10 left-5 md:bottom-20 md:left-10" : ""}
               ${img.position === "bottom-right" ? "bottom-10 right-5 md:bottom-20 md:right-10" : ""}
             `}
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{
               opacity: [0, 1, 1, 0],
-              scale: [0.5, 1, 1, 0.5],
-              rotate: [0, 5, -5, 0],
+              scale: [0.8, 1, 1, 0.8],
+              rotate: [0, 20, -20, 0],
             }}
             transition={{
               duration: 4,
-              delay: idx * 1,
+              delay: idx * 2,
               repeat: Number.POSITIVE_INFINITY,
-              times: [0, 0.2, 0.8, 1],
+              times: [0, 0.3, 0.7, 1],
+              ease: "easeInOut"
             }}
           >
-            {img.emoji}
+            <Image
+              src={img.image}
+              alt={img.alt}
+              width={120}
+              height={120}
+              className="w-full h-full object-cover rounded-xl"
+            />
           </motion.div>
         ))}
       </div>
@@ -136,26 +179,17 @@ function HeroSection() {
               GATA
             </span>
             <br />
-            <span className="text-eastern-blue-900">Panduan MPASI Cerdas</span>
+            <span className="text-eastern-blue-900">Gizi Asisten Terpadu Anak</span>
           </motion.h1>
 
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="text-xl md:text-2xl text-eastern-blue-700 mb-10 max-w-2xl mx-auto"
-          >
-            Platform AI yang membantu ibu memberikan rekomendasi menu MPASI yang sehat, personal, dan disesuaikan dengan
-            pangan lokal untuk mencegah stunting.
-          </motion.p>
-
+        
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.6 }}
             className="flex flex-col sm:flex-row gap-4 justify-center items-center"
           >
-            <Link href="/input-data">
+            <Link href="/menu-plan">
               <Button className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 hover:opacity-90 text-white font-bold px-8 py-6 text-lg rounded-full shadow-lg hover:shadow-eastern-blue-500/50 transition-all duration-300 hover:scale-105">
                 Mulai Sekarang
                 <ChevronRight className="ml-2" />
@@ -173,24 +207,7 @@ function HeroSection() {
         </div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1, duration: 1 }}
-        className="absolute bottom-10 left-1/2 transform -translate-x-1/2"
-      >
-        <motion.div
-          animate={{ y: [0, 10, 0] }}
-          transition={{ duration: 1.5, repeat: Number.POSITIVE_INFINITY }}
-          className="w-6 h-10 border-2 border-eastern-blue-500 rounded-full flex justify-center"
-        >
-          <motion.div
-            animate={{ y: [0, 12, 0] }}
-            transition={{ duration: 1.5, repeat: Number.POSITIVE_INFINITY }}
-            className="w-1.5 h-1.5 bg-eastern-blue-500 rounded-full mt-2"
-          />
-        </motion.div>
-      </motion.div>
+    
     </section>
   )
 }
@@ -491,7 +508,7 @@ function InputSection() {
           </p>
         </motion.div>
 
-        <Link href="/input-data">
+        <Link href="/menu-plan">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}
