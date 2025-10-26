@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 180 10% 97%;
+    --foreground: 180 14% 20%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 180 14% 20%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 180 14% 20%;
+
+    --primary: 180 40% 36%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 180 50% 44%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 180 10% 65%;
+    --muted-foreground: 180 5% 40%;
+
+    --accent: 180 40% 36%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 180 10% 90%;
+    --input: 180 10% 90%;
+    --ring: 180 40% 36%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-white text-foreground;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Poppins", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply text-foreground font-bold;
+  }
+
+  p {
+    @apply text-foreground/80;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #f0fbfb;
+    border-radius: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #85d3db;
+    border-radius: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2f99a8;
+  }
+}
+
+.bg-grid-pattern {
+  background-image: linear-gradient(to right, rgba(47, 153, 168, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(47, 153, 168, 0.1) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
