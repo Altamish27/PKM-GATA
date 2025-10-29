@@ -38,6 +38,12 @@ export const metadata: Metadata = {
     description: 'Platform AI untuk rekomendasi menu MPASI personal yang mencegah stunting',
     images: ['/logo/logo.png'],
   },
+  // Use the logo in public/logo as the site icons (favicon, apple, shortcut)
+  icons: {
+    icon: '/logo/logo.png',
+    shortcut: '/logo/logo.png',
+    apple: '/logo/logo.png',
+  },
   robots: {
     index: true,
     follow: true,
