@@ -1,0 +1,27 @@
+{
+  "name": "GATA - Gizi Asisten Terpadu Anak",
+  "short_name": "GATA",
+  "description": "Platform AI untuk rekomendasi menu MPASI personal yang mencegah stunting",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0ea5e9",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["health", "lifestyle", "education"],
+  "lang": "id",
+  "dir": "ltr"
+}

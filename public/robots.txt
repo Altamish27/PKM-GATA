@@ -1,0 +1,9 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Allow: /
+
+# Disallow admin or private pages if any
+Disallow: /api/
+
+# Sitemap
+Sitemap: https://gata.vercel.app/sitemap.xml
