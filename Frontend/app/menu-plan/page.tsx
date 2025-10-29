@@ -1,0 +1,1056 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { motion } from "framer-motion"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { ChevronLeft, Baby, Plus, ArrowRight, ChevronRight, AlertCircle, Clock, Utensils, Scale, Zap, Loader2 } from "lucide-react"
+import { useAuth } from '@/hooks/use-auth'
+import { getChildren, Child } from '@/lib/supabase'
+import { 
+  generateMenuPlan, 
+  childToUserProfile, 
+  calculateAgeInMonths,
+  type MenuPlanResponse,
+  type MealPlan as APIMealPlan,
+  type Meal as APIMeal
+} from '@/lib/api'
+
+interface GuestData {
+  motherName: string
+  childName: string
+  childAge: string
+  childGender: 'laki-laki' | 'perempuan' | ''
+  childWeight: string
+  childHeight: string
+  allergies: string[]
+  region: string
+}
+
+// Using API response types from lib/api.ts
+
+export default function MenuPlanPage() {
+  // States untuk logged in users
+  const [children, setChildren] = useState<Child[]>([])
+  const [selectedChild, setSelectedChild] = useState<Child | null>(null)
+  
+  // States untuk guest users
+  const [guestData, setGuestData] = useState<GuestData>({
+    motherName: '',
+    childName: '',
+    childAge: '',
+    childGender: '',
+    childWeight: '',
+    childHeight: '',
+    allergies: [],
+    region: ''
+  })
+  const [guestStep, setGuestStep] = useState(1) // 1: nama ibu, 2: nama anak & umur & gender, 3: berat & tinggi, 4: alergi, 5: daerah, 6: hasil
+  
+  // Loading states
+  const [loading, setLoading] = useState(true)
+  const [generatingMenu, setGeneratingMenu] = useState(false)
+  
+  // API Response state
+  const [menuResponse, setMenuResponse] = useState<MenuPlanResponse | null>(null)
+  const [apiError, setApiError] = useState<string | null>(null)
+  
+  const { user } = useAuth()
+
+  // Generate menu using API
+  const generateMenuFromAPI = async (childData: {
+    age: number
+    weight: number
+    height: number
+    allergies: string[]
+    gender: 'laki-laki' | 'perempuan'
+    region: string
+  }) => {
+    setGeneratingMenu(true)
+    setApiError(null)
+    
+    console.log('🚀 [MENU-PLAN] Memulai generate menu plan...')
+    console.log('📋 [MENU-PLAN] Data anak:', {
+      umur: `${childData.age} bulan`,
+      beratBadan: `${childData.weight} kg`,
+      tinggiBadan: `${childData.height} cm`,
+      jenisKelamin: childData.gender,
+      alergi: childData.allergies.length > 0 ? childData.allergies : 'Tidak ada',
+      daerah: childData.region
+    })
+    
+    try {
+      const startTime = Date.now()
+      
+      console.log('🔄 [MENU-PLAN] Membuat user profile...')
+      const userProfile = childToUserProfile(
+        childData.age,
+        childData.weight,
+        childData.height,
+        childData.allergies,
+        childData.gender,
+        childData.region
+      )
+      console.log('✅ [MENU-PLAN] User profile dibuat:', userProfile)
+
+      const request = {
+        user_profile: userProfile,
+        jumlah_hari: 1,
+        preferensi_tambahan: undefined
+      }
+
+      console.log('📡 [MENU-PLAN] Mengirim request ke backend API...')
+      console.log('   Endpoint: POST /api/menu-plan')
+      console.log('   Request:', JSON.stringify(request, null, 2))
+      
+      const response = await generateMenuPlan(request)
+      
+      const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(2)
+      console.log(`✅ [MENU-PLAN] Response diterima dalam ${elapsedTime} detik`)
+      console.log('📊 [MENU-PLAN] Kebutuhan gizi:', response.kebutuhan_gizi)
+      console.log('🍽️  [MENU-PLAN] Jumlah menu plan:', response.menu_plan.length)
+      
+      if (response.menu_plan.length > 0) {
+        const firstPlan = response.menu_plan[0]
+        console.log(`   Total kalori hari 1: ${firstPlan.total_kalori} kkal`)
+      }
+      
+      setMenuResponse(response)
+      setGuestStep(6) // Move to results page
+      
+      console.log('🎉 [MENU-PLAN] Menu plan berhasil ditampilkan!')
+      
+    } catch (error) {
+      console.error('❌ [MENU-PLAN] Error generating menu:', error)
+      console.error('   Error detail:', error instanceof Error ? error.message : 'Unknown error')
+      setApiError(error instanceof Error ? error.message : 'Gagal menghasilkan menu. Silakan coba lagi.')
+    } finally {
+      setGeneratingMenu(false)
+    }
+  }
+
+  // Options for form
+  const allergyOptions = ["Telur", "Kacang", "Susu", "Kedelai", "Gandum", "Ikan", "Udang", "Kacang Pohon"]
+  const regionOptions = [
+    { value: "Jakarta", label: "Jakarta" },
+    { value: "Bandung", label: "Bandung" },
+    { value: "Surabaya", label: "Surabaya" },
+    { value: "Medan", label: "Medan" },
+    { value: "Makassar", label: "Makassar" },
+    { value: "Yogyakarta", label: "Yogyakarta" },
+    { value: "Semarang", label: "Semarang" }
+  ]
+
+  useEffect(() => {
+    if (user) {
+      loadChildren()
+    } else {
+      setLoading(false)
+    }
+  }, [user])
+
+  const loadChildren = async () => {
+    if (!user) return
+    
+    setLoading(true)
+    try {
+      const { data, error } = await getChildren(user.id)
+      if (error) {
+        console.error('Error loading children:', error)
+      } else {
+        setChildren(data || [])
+      }
+    } catch (error) {
+      console.error('Error loading children:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const calculateAge = (birthDate: string) => {
+    const today = new Date()
+    const birth = new Date(birthDate)
+    const months = (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth())
+    
+    if (months < 12) {
+      return `${months} bulan`
+    } else {
+      const years = Math.floor(months / 12)
+      const remainingMonths = months % 12
+      return remainingMonths > 0 ? `${years} tahun ${remainingMonths} bulan` : `${years} tahun`
+    }
+  }
+
+  const handleGuestInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target
+    setGuestData(prev => ({
+      ...prev,
+      [name]: value
+    }))
+  }
+
+  const handleAllergyToggle = (allergy: string) => {
+    setGuestData(prev => ({
+      ...prev,
+      allergies: prev.allergies.includes(allergy)
+        ? prev.allergies.filter(a => a !== allergy)
+        : [...prev.allergies, allergy]
+    }))
+  }
+
+  const handleChildSelect = async (child: Child) => {
+    setSelectedChild(child)
+    
+    // Generate menu from API
+    const ageInMonths = calculateAgeInMonths(child.birth_date)
+    await generateMenuFromAPI({
+      age: ageInMonths,
+      weight: child.weight || 8,
+      height: child.height || 70,
+      allergies: child.allergies || [],
+      gender: child.gender || 'laki-laki',
+      region: 'Jakarta' // Could be added to child model later
+    })
+  }
+
+  const handleGuestNext = async () => {
+    if (guestStep === 5) {
+      // Last step - generate menu
+      await generateMenuFromAPI({
+        age: parseInt(guestData.childAge),
+        weight: parseFloat(guestData.childWeight),
+        height: parseFloat(guestData.childHeight),
+        allergies: guestData.allergies,
+        gender: guestData.childGender as 'laki-laki' | 'perempuan',
+        region: guestData.region
+      })
+    } else if (guestStep < 6) {
+      setGuestStep(guestStep + 1)
+    }
+  }
+
+  const handleGuestBack = () => {
+    if (guestStep > 1) {
+      setGuestStep(guestStep - 1)
+    }
+  }
+
+  const isGuestStepValid = () => {
+    switch (guestStep) {
+      case 1:
+        return guestData.motherName.trim() !== ""
+      case 2:
+        return guestData.childName.trim() !== "" && guestData.childAge !== "" && guestData.childGender !== ""
+      case 3:
+        return guestData.childWeight !== "" && guestData.childHeight !== ""
+      case 4:
+        return true // Alergi optional
+      case 5:
+        return guestData.region !== ""
+      default:
+        return false
+    }
+  }
+
+  // Loading screen
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <div className="flex items-center justify-center min-h-[400px]">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600 mx-auto mb-4"></div>
+              <p className="text-eastern-blue-600">Memuat data...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // LOGGED IN USER - Show children list
+  if (user && guestStep !== 6) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-eastern-blue-600 hover:text-eastern-blue-700 mb-8 font-semibold"
+          >
+            <ChevronLeft size={20} />
+            Kembali ke Beranda
+          </Link>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <div>
+                <h1 className="text-4xl font-bold text-eastern-blue-900 mb-2">
+                  Rekomendasi Menu MPASI
+                </h1>
+                <p className="text-eastern-blue-700 text-lg">
+                  Pilih anak untuk mendapatkan rekomendasi menu yang tepat
+                </p>
+              </div>
+              <Link href="/dashboard">
+                <Button className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Kelola Data Anak
+                </Button>
+              </Link>
+            </div>
+
+            {/* Children List */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {children.length === 0 ? (
+                <div className="col-span-full text-center py-16">
+                  <Baby className="w-20 h-20 text-eastern-blue-300 mx-auto mb-6" />
+                  <h3 className="text-2xl font-bold text-eastern-blue-600 mb-4">
+                    Belum ada data anak
+                  </h3>
+                  <p className="text-eastern-blue-500 mb-6 max-w-md mx-auto">
+                    Tambahkan data anak terlebih dahulu untuk mendapatkan rekomendasi menu MPASI yang tepat
+                  </p>
+                  <Link href="/dashboard">
+                    <Button className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Tambah Data Anak
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                children.map((child, index) => (
+                  <motion.div
+                    key={child.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                  >
+                    <Card 
+                      className="p-6 border-2 border-eastern-blue-200 hover:border-eastern-blue-400 cursor-pointer transition-all hover:shadow-lg group"
+                      onClick={() => handleChildSelect(child)}
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-12 h-12 bg-eastern-blue-100 rounded-full flex items-center justify-center group-hover:bg-eastern-blue-200 transition-colors">
+                            <Baby className="w-6 h-6 text-eastern-blue-600" />
+                          </div>
+                          <div>
+                            <h3 className="text-lg font-bold text-eastern-blue-900">{child.name}</h3>
+                            <p className="text-eastern-blue-600 text-sm">
+                              {calculateAge(child.birth_date)}
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-5 h-5 text-eastern-blue-400 group-hover:text-eastern-blue-600 transition-colors" />
+                      </div>
+                      
+                      <div className="space-y-2 text-sm text-eastern-blue-700 mb-4">
+                        <div className="flex justify-between">
+                          <span>Lahir:</span>
+                          <span className="font-medium">
+                            {new Date(child.birth_date).toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric'
+                            })}
+                          </span>
+                        </div>
+                        {child.weight && (
+                          <div className="flex justify-between">
+                            <span>Berat:</span>
+                            <span className="font-medium">{child.weight} kg</span>
+                          </div>
+                        )}
+                        {child.height && (
+                          <div className="flex justify-between">
+                            <span>Tinggi:</span>
+                            <span className="font-medium">{child.height} cm</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {child.allergies && child.allergies.length > 0 && (
+                        <div className="mb-4">
+                          <p className="text-xs font-medium text-orange-700 mb-1">Alergi:</p>
+                          <div className="flex flex-wrap gap-1">
+                            {child.allergies.slice(0, 3).map((allergy, idx) => (
+                              <span
+                                key={idx}
+                                className="bg-orange-100 text-orange-800 text-xs px-2 py-1 rounded-full"
+                              >
+                                {allergy}
+                              </span>
+                            ))}
+                            {child.allergies.length > 3 && (
+                              <span className="text-xs text-orange-600">
+                                +{child.allergies.length - 3} lagi
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      
+                      <Button 
+                        size="sm"
+                        className="w-full bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 hover:opacity-90 text-white"
+                      >
+                        Dapatkan Rekomendasi Menu
+                      </Button>
+                    </Card>
+                  </motion.div>
+                ))
+              )}
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    )
+  }
+
+  // GUEST USER - Step-by-step form
+  if (!user && guestStep < 6) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+        <div className="container mx-auto max-w-2xl">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-eastern-blue-600 hover:text-eastern-blue-700 mb-8 font-semibold"
+          >
+            <ChevronLeft size={20} />
+            Kembali ke Beranda
+          </Link>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="bg-white rounded-3xl shadow-xl p-8 md:p-12 border border-eastern-blue-100"
+          >
+            {/* Progress Bar */}
+            <div className="mb-8">
+              <div className="flex justify-between mb-4">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <motion.div
+                    key={i}
+                    className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all ${
+                      guestStep >= i
+                        ? "bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white shadow-lg"
+                        : "bg-eastern-blue-100 text-eastern-blue-600"
+                    }`}
+                    animate={{ scale: guestStep === i ? 1.1 : 1 }}
+                  >
+                    {i}
+                  </motion.div>
+                ))}
+              </div>
+              <div className="w-full bg-eastern-blue-100 rounded-full h-2">
+                <motion.div
+                  className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 h-2 rounded-full"
+                  animate={{ width: `${(guestStep / 5) * 100}%` }}
+                  transition={{ duration: 0.5 }}
+                />
+              </div>
+            </div>
+
+            {/* Step Content */}
+            <motion.div
+              key={guestStep}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.4 }}
+            >
+              {/* Step 1: Nama Ibu */}
+              {guestStep === 1 && (
+                <div className="space-y-6">
+                  <div className="text-center mb-8">
+                    <h2 className="text-3xl font-bold text-eastern-blue-900 mb-2">Selamat Datang di GATA</h2>
+                    <p className="text-eastern-blue-700">Mari kita mulai dengan mengenal Anda</p>
+                  </div>
+                  <div>
+                    <label className="block text-eastern-blue-900 font-semibold mb-3">
+                      Nama Ibu
+                    </label>
+                    <input
+                      type="text"
+                      name="motherName"
+                      value={guestData.motherName}
+                      onChange={handleGuestInputChange}
+                      className="w-full px-6 py-4 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50 transition-all"
+                      placeholder="Masukkan nama lengkap Anda"
+                    />
+                  </div>
+                  
+                  <div className="mt-6 pt-6 border-t border-eastern-blue-200 text-center">
+                    <p className="text-eastern-blue-600 text-sm mb-3">
+                      Sudah punya akun GATA?
+                    </p>
+                    <Link href="/login">
+                      <Button variant="outline" className="w-full border-eastern-blue-300 text-eastern-blue-700 hover:bg-eastern-blue-50">
+                        Masuk ke Akun Saya
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2: Nama Anak, Umur & Gender */}
+              {guestStep === 2 && (
+                <div className="space-y-6">
+                  <div className="text-center mb-6">
+                    <h2 className="text-3xl font-bold text-eastern-blue-900 mb-2">Data Anak untuk {guestData.motherName}</h2>
+                    <p className="text-eastern-blue-700">Masukkan informasi dasar anak</p>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-eastern-blue-900 font-semibold mb-2">
+                      Nama Anak
+                    </label>
+                    <input
+                      type="text"
+                      name="childName"
+                      value={guestData.childName}
+                      onChange={handleGuestInputChange}
+                      className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
+                      placeholder="Masukkan nama anak"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-eastern-blue-900 font-semibold mb-2">
+                      Jenis Kelamin
+                    </label>
+                    <div className="grid grid-cols-2 gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setGuestData(prev => ({ ...prev, childGender: 'laki-laki' }))}
+                        className={`py-3 px-4 rounded-xl border-2 font-semibold transition-all ${
+                          guestData.childGender === 'laki-laki'
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'border-eastern-blue-200 text-eastern-blue-700 hover:border-eastern-blue-400'
+                        }`}
+                      >
+                        👦 Laki-laki
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGuestData(prev => ({ ...prev, childGender: 'perempuan' }))}
+                        className={`py-3 px-4 rounded-xl border-2 font-semibold transition-all ${
+                          guestData.childGender === 'perempuan'
+                            ? 'bg-pink-500 border-pink-500 text-white'
+                            : 'border-eastern-blue-200 text-eastern-blue-700 hover:border-eastern-blue-400'
+                        }`}
+                      >
+                        👧 Perempuan
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-eastern-blue-900 font-semibold mb-2">
+                      Usia Anak (bulan)
+                    </label>
+                    <input
+                      type="number"
+                      name="childAge"
+                      value={guestData.childAge}
+                      onChange={handleGuestInputChange}
+                      className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
+                      placeholder="6"
+                      min="6"
+                      max="36"
+                    />
+                    <p className="text-xs text-eastern-blue-600 mt-1">MPASI dimulai dari 6 bulan</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Berat & Tinggi */}
+              {guestStep === 3 && (
+                <div className="space-y-6">
+                  <div className="text-center mb-6">
+                    <h2 className="text-3xl font-bold text-eastern-blue-900 mb-2">Data Kesehatan {guestData.childName}</h2>
+                    <p className="text-eastern-blue-700">Masukkan berat dan tinggi badan anak</p>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-eastern-blue-900 font-semibold mb-2">
+                        Berat Badan (kg)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        name="childWeight"
+                        value={guestData.childWeight}
+                        onChange={handleGuestInputChange}
+                        className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
+                        placeholder="8.5"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-eastern-blue-900 font-semibold mb-2">
+                        Tinggi Badan (cm)
+                      </label>
+                      <input
+                        type="number"
+                        name="childHeight"
+                        value={guestData.childHeight}
+                        onChange={handleGuestInputChange}
+                        className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
+                        placeholder="70"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4: Alergi */}
+              {guestStep === 4 && (
+                <div className="space-y-6">
+                  <div className="text-center mb-6">
+                    <h2 className="text-3xl font-bold text-eastern-blue-900 mb-2">Alergi {guestData.childName}</h2>
+                    <p className="text-eastern-blue-700">Tandai alergi atau makanan yang tidak cocok untuk anak</p>
+                  </div>
+
+                  <div className="space-y-3">
+                    {allergyOptions.map((allergy) => (
+                      <motion.label
+                        key={allergy}
+                        className="flex items-center p-4 border-2 border-eastern-blue-200 rounded-xl cursor-pointer hover:bg-eastern-blue-50 transition-all"
+                        whileHover={{ scale: 1.02 }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={guestData.allergies.includes(allergy)}
+                          onChange={() => handleAllergyToggle(allergy)}
+                          className="w-5 h-5 rounded text-eastern-blue-600 cursor-pointer"
+                        />
+                        <span className="ml-3 font-semibold text-eastern-blue-900">{allergy}</span>
+                      </motion.label>
+                    ))}
+                  </div>
+
+                  <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl flex gap-3">
+                    <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-yellow-800">
+                      Jika tidak ada alergi yang diketahui, Anda dapat melanjutkan tanpa memilih
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 5: Daerah */}
+              {guestStep === 5 && (
+                <div className="space-y-6">
+                  <div className="text-center mb-6">
+                    <h2 className="text-3xl font-bold text-eastern-blue-900 mb-2">Daerah Asal</h2>
+                    <p className="text-eastern-blue-700">Pilih daerah untuk rekomendasi makanan lokal</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-eastern-blue-900 font-semibold mb-2">
+                      Daerah/Wilayah
+                    </label>
+                    <select
+                      name="region"
+                      value={guestData.region}
+                      onChange={handleGuestInputChange}
+                      className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
+                    >
+                      <option value="">Pilih daerah/wilayah</option>
+                      {regionOptions.map((region) => (
+                        <option key={region.value} value={region.value}>
+                          {region.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-eastern-blue-600 mt-1">Untuk rekomendasi makanan lokal yang sesuai</p>
+                  </div>
+
+                  <div className="bg-eastern-blue-50 p-4 rounded-lg">
+                    <h4 className="font-semibold text-eastern-blue-900 mb-2">📋 Ringkasan Data:</h4>
+                    <div className="text-sm text-eastern-blue-700 space-y-1">
+                      <p><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
+                      <p><span className="font-medium">Anak:</span> {guestData.childName}</p>
+                      <p><span className="font-medium">Usia:</span> {guestData.childAge} bulan</p>
+                      <p><span className="font-medium">Berat:</span> {guestData.childWeight} kg</p>
+                      <p><span className="font-medium">Tinggi:</span> {guestData.childHeight} cm</p>
+                      <p><span className="font-medium">Alergi:</span> {guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+
+            {/* Navigation Buttons */}
+            <div className="flex gap-4 mt-12">
+              <Button
+                onClick={handleGuestBack}
+                disabled={guestStep === 1}
+                variant="outline"
+                className="flex-1 py-3 border-eastern-blue-300 text-eastern-blue-600 hover:bg-eastern-blue-50 disabled:opacity-50 bg-transparent"
+              >
+                <ChevronLeft className="w-5 h-5 mr-2" />
+                Kembali
+              </Button>
+              <Button
+                onClick={handleGuestNext}
+                disabled={!isGuestStepValid()}
+                className="flex-1 bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white py-3 disabled:opacity-50"
+              >
+                {guestStep === 5 ? "Dapatkan Rekomendasi" : "Lanjutkan"}
+                <ChevronRight className="w-5 h-5 ml-2" />
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    )
+  }
+
+  // RESULTS PAGE - Show recommendations (step 6)
+  if (guestStep === 6) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <Button
+            onClick={() => {
+              if (user) {
+                setSelectedChild(null)
+                setGuestStep(1)
+              } else {
+                setGuestStep(5)
+              }
+            }}
+            variant="outline"
+            className="mb-6 border-eastern-blue-300 text-eastern-blue-700"
+          >
+            <ChevronLeft size={20} />
+            {user ? 'Pilih Anak Lain' : 'Ubah Data'}
+          </Button>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="text-center mb-8">
+              <h1 className="text-3xl font-bold text-eastern-blue-900 mb-2">
+                Rekomendasi Menu MPASI
+              </h1>
+              <p className="text-eastern-blue-700">
+                {user && selectedChild ? (
+                  <>Menu untuk <span className="font-bold">{selectedChild.name}</span></>
+                ) : (
+                  <>Menu untuk <span className="font-bold">{guestData.childName}</span> - Ibu {guestData.motherName}</>
+                )}
+              </p>
+            </div>
+
+            {/* CTA untuk guest user */}
+            {!user && (
+              <Card className="p-6 bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white mb-8">
+                <h3 className="text-xl font-bold mb-2">Halo {guestData.motherName}! 👋</h3>
+                <p className="mb-4">Ingin menyimpan data {guestData.childName} dan mendapat rekomendasi yang lebih personal?</p>
+                <div className="flex gap-4">
+                  <Link href="/register">
+                    <Button variant="outline" className="bg-white text-eastern-blue-600 border-white hover:bg-eastern-blue-50">
+                      Daftar Sekarang
+                    </Button>
+                  </Link>
+                  <Link href="/login">
+                    <Button variant="outline" className="border-white text-white hover:bg-white hover:text-eastern-blue-600">
+                      Login
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            )}
+
+            {/* Loading state while generating */}
+            {generatingMenu && (
+              <Card className="p-12 text-center">
+                <Loader2 className="w-12 h-12 animate-spin text-eastern-blue-600 mx-auto mb-4" />
+                <h3 className="text-xl font-bold text-eastern-blue-900 mb-2">Menghasilkan Menu...</h3>
+                <p className="text-eastern-blue-700 mb-4">AI sedang membuat rekomendasi menu yang sempurna untuk anak Anda</p>
+                
+                {/* Progress Steps */}
+                <div className="mt-8 space-y-3 text-left max-w-md mx-auto">
+                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
+                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse"></div>
+                    <span>Menganalisis profil anak...</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
+                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse delay-150"></div>
+                    <span>Mencari komposisi makanan yang sesuai...</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
+                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse delay-300"></div>
+                    <span>Menghitung kebutuhan gizi harian...</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
+                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse delay-500"></div>
+                    <span>Menyusun menu dengan AI...</span>
+                  </div>
+                </div>
+                
+                <p className="text-xs text-eastern-blue-500 mt-6">
+                  ⏱️ Proses ini membutuhkan waktu 10-30 detik
+                </p>
+              </Card>
+            )}
+
+            {/* Error state */}
+            {apiError && !generatingMenu && (
+              <Card className="p-6 bg-red-50 border-red-200">
+                <div className="flex items-center gap-3 text-red-800">
+                  <AlertCircle className="w-6 h-6" />
+                  <div>
+                    <h3 className="font-bold mb-1">Terjadi Kesalahan</h3>
+                    <p className="text-sm">{apiError}</p>
+                  </div>
+                </div>
+                <Button 
+                  onClick={() => {
+                    if (selectedChild) {
+                      const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
+                      generateMenuFromAPI({
+                        age: ageInMonths,
+                        weight: selectedChild.weight || 8,
+                        height: selectedChild.height || 70,
+                        allergies: selectedChild.allergies || [],
+                        gender: selectedChild.gender || 'laki-laki',
+                        region: 'Jakarta'
+                      })
+                    } else {
+                      generateMenuFromAPI({
+                        age: parseInt(guestData.childAge),
+                        weight: parseFloat(guestData.childWeight),
+                        height: parseFloat(guestData.childHeight),
+                        allergies: guestData.allergies,
+                        gender: guestData.childGender as 'laki-laki' | 'perempuan',
+                        region: guestData.region
+                      })
+                    }
+                  }}
+                  className="mt-4 bg-red-600 hover:bg-red-700"
+                >
+                  Coba Lagi
+                </Button>
+              </Card>
+            )}
+
+            {/* Menu Recommendations from API */}
+            {menuResponse && !generatingMenu && menuResponse.menu_plan.map((dayPlan, dayIndex) => (
+              <div key={dayIndex} className="space-y-6">
+                {/* Display nutrition requirements */}
+                {dayIndex === 0 && (
+                  <Card className="p-6 bg-gradient-to-r from-green-50 to-green-100 border-green-200">
+                    <h3 className="text-xl font-bold text-green-900 mb-4">📊 Kebutuhan Gizi Harian</h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Energi</div>
+                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.energi}</div>
+                        <div className="text-xs text-green-600">kkal</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Protein</div>
+                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.protein}</div>
+                        <div className="text-xs text-green-600">gram</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Lemak</div>
+                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.lemak}</div>
+                        <div className="text-xs text-green-600">gram</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Kalsium</div>
+                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.kalsium}</div>
+                        <div className="text-xs text-green-600">mg</div>
+                      </div>
+                    </div>
+                  </Card>
+                )}
+
+                <div className="text-center mb-6">
+                  <h2 className="text-2xl font-bold text-eastern-blue-900 mb-2">
+                    Menu Hari ke-{dayPlan.hari}
+                  </h2>
+                  <p className="text-eastern-blue-700">
+                    Jadwal makan sehari dengan bahan dan kandungan gizi
+                  </p>
+                </div>
+
+                {/* Render each meal */}
+                {[
+                  { meal: dayPlan.pagi, label: 'Sarapan', icon: '🌅', color: 'from-orange-100 to-orange-200' },
+                  { meal: dayPlan.selingan_pagi, label: 'Selingan Pagi', icon: '🍎', color: 'from-green-100 to-green-200' },
+                  { meal: dayPlan.siang, label: 'Makan Siang', icon: '☀️', color: 'from-yellow-100 to-yellow-200' },
+                  { meal: dayPlan.selingan_sore, label: 'Selingan Sore', icon: '🥨', color: 'from-purple-100 to-purple-200' },
+                  { meal: dayPlan.malam, label: 'Makan Malam', icon: '🌙', color: 'from-blue-100 to-blue-200' }
+                ].map((mealSlot, idx) => (
+                  <motion.div
+                    key={idx}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.1 }}
+                  >
+                    <Card className="overflow-hidden border-2 border-eastern-blue-200 hover:border-eastern-blue-400 transition-all">
+                      <div className={`bg-gradient-to-r ${mealSlot.color} p-4`}>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-3">
+                            <span className="text-2xl">{mealSlot.icon}</span>
+                            <div>
+                              <h3 className="text-lg font-bold text-gray-800">{mealSlot.label}</h3>
+                              <div className="flex items-center text-sm text-gray-600">
+                                <Clock className="w-4 h-4 mr-1" />
+                                {mealSlot.meal.waktu}
+                              </div>
+                            </div>
+                          </div>
+                          {mealSlot.meal.kalori && (
+                            <div className="text-right">
+                              <div className="text-sm font-medium text-gray-600">Kalori</div>
+                              <div className="text-xl font-bold text-gray-800">{mealSlot.meal.kalori}</div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-6">
+                        <div className="mb-4">
+                          <h4 className="text-xl font-bold text-eastern-blue-900 mb-2 flex items-center">
+                            <Utensils className="w-5 h-5 mr-2" />
+                            {mealSlot.meal.menu}
+                          </h4>
+                        </div>
+
+                        <div className="grid md:grid-cols-2 gap-6">
+                          {/* Bahan-bahan */}
+                          <div>
+                            <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
+                              <Scale className="w-4 h-4 mr-2" />
+                              Bahan-bahan:
+                            </h5>
+                            <ul className="space-y-1">
+                              {mealSlot.meal.bahan.map((ingredient: string, i: number) => (
+                                <li key={i} className="text-sm text-eastern-blue-700 flex items-start">
+                                  <span className="w-2 h-2 bg-eastern-blue-400 rounded-full mt-2 mr-2 flex-shrink-0"></span>
+                                  {ingredient}
+                                </li>
+                              ))}
+                            </ul>
+                            <div className="mt-3 text-sm">
+                              <span className="font-semibold text-eastern-blue-800">Porsi: </span>
+                              <span className="text-eastern-blue-700">{mealSlot.meal.porsi}</span>
+                            </div>
+                          </div>
+
+                          {/* Kandungan Gizi */}
+                          {(mealSlot.meal.kalori || mealSlot.meal.protein) && (
+                            <div>
+                              <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
+                                <Zap className="w-4 h-4 mr-2" />
+                                Kandungan Gizi:
+                              </h5>
+                              <div className="grid grid-cols-2 gap-2 text-sm">
+                                {mealSlot.meal.kalori && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Kalori</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.kalori} kkal</div>
+                                  </div>
+                                )}
+                                {mealSlot.meal.protein && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Protein</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.protein}g</div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Cara Pembuatan */}
+                        {mealSlot.meal.cara_membuat && (
+                          <div className="mt-4">
+                            <h5 className="font-semibold text-eastern-blue-800 mb-2">Cara Pembuatan:</h5>
+                            <p className="text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg">
+                              {mealSlot.meal.cara_membuat}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+
+                {/* Total Kalori Harian */}
+                {dayPlan.total_kalori && (
+                  <Card className="p-6 bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white">
+                    <h3 className="text-xl font-bold mb-2 text-center">📊 Total Gizi Harian</h3>
+                    <div className="text-center">
+                      <div className="text-4xl font-bold mb-2">{dayPlan.total_kalori}</div>
+                      <div className="text-lg opacity-90">Total Kalori</div>
+                    </div>
+                    {dayPlan.catatan && (
+                      <div className="mt-4 p-3 bg-white bg-opacity-20 rounded-lg">
+                        <p className="text-sm text-center">{dayPlan.catatan}</p>
+                      </div>
+                    )}
+                  </Card>
+                )}
+              </div>
+            ))}
+
+            {/* Rekomendasi Umum */}
+            {menuResponse && !generatingMenu && (
+              <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+                <h3 className="text-xl font-bold text-purple-900 mb-4">💡 Rekomendasi dari Ahli Gizi</h3>
+                <p className="text-purple-800 whitespace-pre-line">{menuResponse.rekomendasi_umum}</p>
+              </Card>
+            )}
+
+            {/* Data summary */}
+            <div className="text-left bg-eastern-blue-50 p-4 rounded-lg mt-6">
+              <h4 className="font-semibold text-eastern-blue-900 mb-2">📊 Data yang digunakan:</h4>
+              {user && selectedChild ? (
+                <div className="text-sm text-eastern-blue-700 space-y-1">
+                  <p><span className="font-medium">Nama:</span> {selectedChild.name}</p>
+                  {selectedChild.gender && (
+                    <p><span className="font-medium">Jenis Kelamin:</span> {selectedChild.gender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
+                  )}
+                  <p><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
+                  {selectedChild.weight && <p><span className="font-medium">Berat:</span> {selectedChild.weight} kg</p>}
+                  {selectedChild.height && <p><span className="font-medium">Tinggi:</span> {selectedChild.height} cm</p>}
+                  {selectedChild.allergies && selectedChild.allergies.length > 0 && (
+                    <p><span className="font-medium">Alergi:</span> {selectedChild.allergies.join(', ')}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="text-sm text-eastern-blue-700 space-y-1">
+                  <p><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
+                  <p><span className="font-medium">Anak:</span> {guestData.childName}</p>
+                  <p><span className="font-medium">Jenis Kelamin:</span> {guestData.childGender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
+                  <p><span className="font-medium">Usia:</span> {guestData.childAge} bulan</p>
+                  <p><span className="font-medium">Berat:</span> {guestData.childWeight} kg</p>
+                  <p><span className="font-medium">Tinggi:</span> {guestData.childHeight} cm</p>
+                  <p><span className="font-medium">Daerah:</span> {regionOptions.find(r => r.value === guestData.region)?.label}</p>
+                  <p><span className="font-medium">Alergi:</span> {guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    )
+  }
+
+  return null
+}
