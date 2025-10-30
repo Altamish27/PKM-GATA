@@ -26,6 +26,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# VS Code settings
+.vscode/
+
 # lock files (use npm only)
 pnpm-lock.yaml
 yarn.lock

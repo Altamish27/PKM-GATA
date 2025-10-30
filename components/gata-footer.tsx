@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { Facebook, Instagram, Twitter, Heart } from "lucide-react"
+import { Facebook, Instagram, Heart } from "lucide-react"
 
 export function GataFooter() {
   return (

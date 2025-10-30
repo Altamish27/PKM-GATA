@@ -32,12 +32,6 @@ export const metadata: Metadata = {
       },
     ],
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'GATA - Gizi Asisten Terpadu Anak',
-    description: 'Platform AI untuk rekomendasi menu MPASI personal yang mencegah stunting',
-    images: ['/logo/logo.png'],
-  },
   // Use the logo in public/logo as the site icons (favicon, apple, shortcut)
   icons: {
     icon: '/logo/logo.png',

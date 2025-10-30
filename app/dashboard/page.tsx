@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useAuth } from '@/hooks/use-auth'
 import { ProtectedRoute } from '@/components/protected-route'
-import { getChildren, createChild, updateChild, deleteChild, Child } from '@/lib/supabase'
+import { getChildren, createChild, updateChild, deleteChild, Child, testConnection } from '@/lib/supabase'
 import { Plus, Baby, Calendar, Scale, Ruler, AlertTriangle, Edit, Trash2 } from 'lucide-react'
 
 export default function DashboardPage() {
@@ -42,21 +42,31 @@ export default function DashboardPage() {
     
     setLoading(true)
     try {
+      // Test connection first
+      const connectionTest = await testConnection()
+      if (!connectionTest.success) {
+        console.error('Database connection failed:', connectionTest.error)
+        alert('Tidak dapat terhubung ke database. Periksa koneksi internet.')
+        return
+      }
+
       const { data, error } = await getChildren(user.id)
       if (error) {
         console.error('Error loading children:', error)
+        alert(`Error loading data: ${error.message}`)
       } else {
         setChildren(data || [])
       }
     } catch (error) {
       console.error('Error loading children:', error)
+      alert('Terjadi kesalahan saat memuat data anak.')
     } finally {
       setLoading(false)
     }
   }
 
-  const calculateAge = (birthDate: string, ageFromDB?: number) => {
-    // Jika ada age dari database, gunakan itu
+  const calculateAge = (ageFromDB?: number | null) => {
+    // Gunakan age dari database jika ada
     if (ageFromDB) {
       if (ageFromDB < 12) {
         return `${ageFromDB} bulan`
@@ -67,18 +77,7 @@ export default function DashboardPage() {
       }
     }
     
-    // Fallback ke perhitungan dari tanggal lahir
-    const today = new Date()
-    const birth = new Date(birthDate)
-    const months = (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth())
-    
-    if (months < 12) {
-      return `${months} bulan`
-    } else {
-      const years = Math.floor(months / 12)
-      const remainingMonths = months % 12
-      return remainingMonths > 0 ? `${years} tahun ${remainingMonths} bulan` : `${years} tahun`
-    }
+    return 'Usia tidak diketahui'
   }
 
   const calculateBirthDate = (ageInMonths: number) => {
@@ -90,28 +89,44 @@ export default function DashboardPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!user) return
+    if (!user) {
+      alert('Anda harus login terlebih dahulu')
+      return
+    }
+
+    // Validasi input
+    if (!formData.name.trim()) {
+      alert('Nama anak harus diisi')
+      return
+    }
+    
+    if (!formData.age || parseInt(formData.age) < 0 || parseInt(formData.age) > 60) {
+      alert('Usia anak harus antara 0-60 bulan')
+      return
+    }
 
     setSubmitting(true)
     try {
       const childData = {
         profile_id: user.id,
-        name: formData.name,
-        birth_date: calculateBirthDate(parseInt(formData.age)),
+        name: formData.name.trim(),
         gender: formData.gender,
         weight: formData.weight ? parseFloat(formData.weight) : null,
         height: formData.height ? parseInt(formData.height) : null,
-        allergies: formData.allergies.split(',').map(a => a.trim()).filter(a => a),
-        region: formData.region,
+        allergies: formData.allergies ? formData.allergies.split(',').map(a => a.trim()).filter(a => a) : [],
+        region: formData.region || 'Jakarta',
         age: parseInt(formData.age)
       }
+
+      console.log('Submitting child data:', childData) // Debug log
 
       const { data, error } = await createChild(childData)
       
       if (error) {
-        console.error('Error creating child:', error)
-        alert('Terjadi kesalahan saat menyimpan data')
-      } else {
+        console.error('Supabase error:', error)
+        alert(`Error: ${error.message || 'Tidak dapat menyimpan data. Periksa koneksi internet dan coba lagi.'}`)
+      } else if (data) {
+        console.log('Child created successfully:', data)
         setChildren(prev => [data, ...prev])
         setFormData({
           name: '',
@@ -123,10 +138,17 @@ export default function DashboardPage() {
           region: 'Jakarta'
         })
         setShowAddForm(false)
+        alert('Data anak berhasil disimpan!')
+      } else {
+        alert('Data tidak dapat disimpan. Coba lagi.')
       }
     } catch (error) {
       console.error('Error creating child:', error)
-      alert('Terjadi kesalahan saat menyimpan data')
+      if (error instanceof Error) {
+        alert(`Error: ${error.message}`)
+      } else {
+        alert('Terjadi kesalahan tidak terduga. Periksa koneksi internet dan coba lagi.')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -358,7 +380,7 @@ export default function DashboardPage() {
                       </div>
                       <div>
                         <h3 className="text-lg font-bold text-eastern-blue-900">{child.name}</h3>
-                        <p className="text-eastern-blue-600 text-sm">{calculateAge(child.birth_date, child.age)}</p>
+                        <p className="text-eastern-blue-600 text-sm">{calculateAge(child.age)}</p>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -377,16 +399,14 @@ export default function DashboardPage() {
                   </div>
                   
                   <div className="space-y-3">
-                    <div className="flex items-center text-sm">
-                      <Calendar className="w-4 h-4 text-eastern-blue-500 mr-2" />
-                      <span className="text-eastern-blue-700">
-                        {new Date(child.birth_date).toLocaleDateString('id-ID', {
-                          day: 'numeric',
-                          month: 'long',
-                          year: 'numeric'
-                        })}
-                      </span>
-                    </div>
+                    {child.age && (
+                      <div className="flex items-center text-sm">
+                        <Calendar className="w-4 h-4 text-eastern-blue-500 mr-2" />
+                        <span className="text-eastern-blue-700">
+                          Usia: {child.age} bulan
+                        </span>
+                      </div>
+                    )}
                     
                     {child.weight && (
                       <div className="flex items-center text-sm">
