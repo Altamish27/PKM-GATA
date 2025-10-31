@@ -9,6 +9,7 @@ import { ChevronLeft, Baby, Plus, ArrowRight, ChevronRight, AlertCircle, Clock, 
 import { useAuth } from '@/hooks/use-auth'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getChildren, Child } from '@/lib/supabase'
+import { MenuGenerationLoading } from "@/components/loading-spinner"
 import { 
   generateMenuPlan, 
   childToUserProfile, 
@@ -76,6 +77,9 @@ function MenuPlanContent() {
   // Loading states
   const [loading, setLoading] = useState(true)
   const [generatingMenu, setGeneratingMenu] = useState(false)
+  const [generationProgress, setGenerationProgress] = useState(0)
+  const [generationMessage, setGenerationMessage] = useState("")
+  const [generationSuccess, setGenerationSuccess] = useState(false)
   
   // API Response state
   const [menuResponse, setMenuResponse] = useState<MenuPlanResponse | null>(null)
@@ -143,7 +147,10 @@ function MenuPlanContent() {
     motherName?: string
   }) => {
     setGeneratingMenu(true)
+    setGenerationProgress(0)
+    setGenerationSuccess(false)
     setApiError(null)
+    setGenerationMessage("Mempersiapkan data anak...")
     
     console.log('🚀 [MENU-PLAN] Memulai generate menu plan...')
     console.log('📋 [MENU-PLAN] Data anak:', {
@@ -158,6 +165,11 @@ function MenuPlanContent() {
     try {
       const startTime = Date.now()
       
+      // Initial preparation
+      await new Promise(resolve => setTimeout(resolve, 800))
+      setGenerationProgress(10)
+      setGenerationMessage("Menganalisis profil kesehatan anak...")
+      
       console.log('🔄 [MENU-PLAN] Membuat user profile...')
       const userProfile = childToUserProfile(
         childData.age,
@@ -169,17 +181,55 @@ function MenuPlanContent() {
       )
       console.log('✅ [MENU-PLAN] User profile dibuat:', userProfile)
 
+      await new Promise(resolve => setTimeout(resolve, 800))
+      setGenerationProgress(20)
+      setGenerationMessage("Menghitung kebutuhan nutrisi harian...")
+
       const request = {
         user_profile: userProfile,
         jumlah_hari: 1,
         preferensi_tambahan: undefined
       }
 
+      await new Promise(resolve => setTimeout(resolve, 800))
+      setGenerationProgress(35)
+      setGenerationMessage("Menghubungi AI untuk rekomendasi menu...")
+
       console.log('📡 [MENU-PLAN] Mengirim request ke backend API...')
       console.log('   Endpoint: POST /api/generate-menu')
       console.log('   Request:', JSON.stringify(request, null, 2))
       
-      const response = await generateMenuPlan(request)
+      // Start API call with progress simulation
+      const menuPlanPromise = generateMenuPlan(request)
+      
+      // Simulate progress during API call
+      const progressSteps = [
+        { progress: 50, message: "Menganalisis bahan makanan lokal...", delay: 1000 },
+        { progress: 65, message: "Menyusun kombinasi menu bergizi...", delay: 1500 },
+        { progress: 75, message: "Menghitung nilai nutrisi...", delay: 1200 },
+        { progress: 85, message: "Memvalidasi menu dengan standar MPASI...", delay: 1000 },
+        { progress: 95, message: "Finalisasi rekomendasi menu...", delay: 800 }
+      ]
+
+      // Run progress updates alongside API call
+      const progressPromise = (async () => {
+        for (const step of progressSteps) {
+          await new Promise(resolve => setTimeout(resolve, step.delay))
+          setGenerationProgress(step.progress)
+          setGenerationMessage(step.message)
+        }
+      })()
+
+      // Wait for API to complete
+      const response = await menuPlanPromise
+      
+      // Wait for progress animation to catch up if API is faster
+      await progressPromise
+      
+      
+      setGenerationProgress(100)
+      setGenerationSuccess(true)
+      setGenerationMessage("Menu MPASI berhasil dibuat! 🎉")
       
       const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(2)
       console.log(`✅ [MENU-PLAN] Response diterima dalam ${elapsedTime} detik`)
@@ -192,6 +242,10 @@ function MenuPlanContent() {
       
       setMenuResponse(response)
       saveMenuToCache(response, childData)
+      
+      // Show success state for a moment
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      
       setGuestStep(6) // Move to results page
       
       console.log('🎉 [MENU-PLAN] Menu plan berhasil ditampilkan!')
@@ -1125,37 +1179,13 @@ function MenuPlanContent() {
             )}
 
             {/* Loading state while generating */}
-            {generatingMenu && (
-              <Card className="p-12 text-center">
-                <Loader2 className="w-12 h-12 animate-spin text-eastern-blue-600 mx-auto mb-4" />
-                <h3 className="text-xl font-bold text-eastern-blue-900 mb-2">Menghasilkan Menu...</h3>
-                <p className="text-eastern-blue-700 mb-4">AI sedang membuat rekomendasi menu yang sempurna untuk anak Anda</p>
-                
-                {/* Progress Steps */}
-                <div className="mt-8 space-y-3 text-left max-w-md mx-auto">
-                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
-                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse"></div>
-                    <span>Menganalisis profil anak...</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
-                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse delay-150"></div>
-                    <span>Mencari komposisi makanan yang sesuai...</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
-                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse delay-300"></div>
-                    <span>Menghitung kebutuhan gizi harian...</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-sm text-eastern-blue-600">
-                    <div className="w-2 h-2 bg-eastern-blue-600 rounded-full animate-pulse delay-500"></div>
-                    <span>Menyusun menu dengan AI...</span>
-                  </div>
-                </div>
-                
-                <p className="text-xs text-eastern-blue-500 mt-6">
-                  ⏱️ Proses ini membutuhkan waktu 10-30 detik
-                </p>
-              </Card>
-            )}
+            {/* Menu Generation Loading */}
+            <MenuGenerationLoading 
+              isVisible={generatingMenu} 
+              progress={generationProgress}
+              message={generationMessage}
+              isSuccess={generationSuccess}
+            />
 
             {/* Error state */}
             {apiError && !generatingMenu && (

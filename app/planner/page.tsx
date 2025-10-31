@@ -176,8 +176,8 @@ export default function PlannerPage() {
     return colors[mealType] || 'from-gray-400 to-gray-500'
   }
 
-  // Check if using new API format
-  const isNewFormat = menuData?.data?.breakfast !== undefined
+  // Check if using new API format (Ragny's API)
+  const isNewFormat = menuData?.status === 'success' && menuData?.data?.breakfast !== undefined
 
   const renderNewFormatMenu = (dayData: DailyRecommendation, dayIndex: number) => {
     const meals = [

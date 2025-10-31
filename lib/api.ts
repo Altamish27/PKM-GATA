@@ -1,5 +1,7 @@
 // API Service untuk koneksi ke RAG Backend
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+// Using Next.js API route as proxy to avoid CORS issues
+const API_BASE_URL = '/api' // Local Next.js API route that proxies to Ragny API
+const RAGNY_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://giziasisten.azurewebsites.net'
 
 // Types matching backend models
 export interface UserProfile {
@@ -39,16 +41,57 @@ export interface MealPlan {
   catatan?: string
 }
 
+// New API Response Types from Ragny's API
+export interface NutritionInfo {
+  energy_kcal: number
+  protein_g: number
+  carbs_g: number
+  fat_g: number
+}
+
+export interface MealDetail {
+  time: string
+  menu_name: string
+  ingredients: string[]
+  portion: string
+  instructions: string[]
+  nutrition: NutritionInfo
+}
+
+export interface DailySummary {
+  total_energy_kcal: number
+  total_protein_g: number
+  total_carbs_g: number
+  total_fat_g: number
+  akg_requirement: string
+  akg_compliance: string
+}
+
+export interface DailyRecommendation {
+  breakfast?: MealDetail
+  morning_snack?: MealDetail
+  lunch?: MealDetail
+  afternoon_snack?: MealDetail
+  dinner?: MealDetail
+  daily_summary?: DailySummary
+  recommendation?: string
+}
+
+export interface RagnyAPIResponse {
+  status: string
+  data: DailyRecommendation
+}
+
 // Backend `rag-backend-pkm_amli` returns a flexible structure (depends on RAG service).
 // We'll accept any and consumers can adapt as needed.
-export type MenuPlanResponse = any
+export type MenuPlanResponse = RagnyAPIResponse | any
 
 /**
- * Generate menu plan MPASI dari RAG backend
+ * Generate menu plan MPASI dari Ragny's RAG backend (via Next.js proxy)
  */
 export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPlanResponse> {
-  console.log('📡 [API] Calling generateMenuPlan (rag-backend-pkm_amli)...')
-  console.log('   URL:', `${API_BASE_URL}/api/generate-menu`)
+  console.log('📡 [API] Calling generateMenuPlan via Next.js proxy...')
+  console.log('   URL:', `${API_BASE_URL}/generate-menu`)
   console.log('   Method: POST')
 
   // Map frontend request shape to backend MenuGenerationRequest
@@ -66,11 +109,15 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
   try {
     const startTime = Date.now()
 
-    console.log('📤 [API] Mengirim request ke backend RAG...')
-    const response = await fetch(`${API_BASE_URL}/api/generate-menu`, {
+    console.log('📤 [API] Mengirim request ke proxy API...')
+    console.log('   Payload:', JSON.stringify(payload, null, 2))
+    
+    // Call Next.js API route instead of directly calling Ragny API
+    const response = await fetch(`${API_BASE_URL}/generate-menu`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Accept': 'application/json',
       },
       body: JSON.stringify(payload),
     })
@@ -80,7 +127,9 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
       console.error('❌ [API] Request gagal:', errorData)
-      throw new Error(errorData.detail || `HTTP error! status: ${response.status}`)
+      
+      const errorMessage = errorData.detail || errorData.error || `HTTP error! status: ${response.status}`
+      throw new Error(errorMessage)
     }
 
     const data = await response.json()
@@ -89,6 +138,18 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
     console.log(`✅ [API] Response berhasil diterima dalam ${elapsedTime} detik`)
     console.log('   Status:', data.status)
     console.log('   Data keys:', Object.keys(data.data || {}))
+    
+    // Validate response structure
+    if (data.status === 'success' && data.data) {
+      console.log('✅ [API] Response valid dengan format Ragny API')
+      // Log meal types present
+      const meals = ['breakfast', 'morning_snack', 'lunch', 'afternoon_snack', 'dinner']
+      meals.forEach(meal => {
+        if (data.data[meal]) {
+          console.log(`   ✓ ${meal}: ${data.data[meal].menu_name}`)
+        }
+      })
+    }
 
     // Return raw backend response. Components can map to their UI model if needed.
     return data
@@ -99,13 +160,20 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
 }
 
 /**
- * Health check endpoint
+ * Health check endpoint for Ragny's API (via Next.js proxy)
  */
 export async function checkAPIHealth(): Promise<any> {
-  console.log('🏥 [API] Checking backend status (/api/status) ...')
+  console.log('🏥 [API] Checking API status via proxy...')
+  console.log('   URL:', `${API_BASE_URL}/generate-menu`)
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/status`)
+    // Call Next.js API route GET endpoint
+    const response = await fetch(`${API_BASE_URL}/generate-menu`, {
+      method: 'GET',
+      headers: {
+        'Accept': 'application/json',
+      },
+    })
 
     console.log(`📥 [API] Status endpoint returned: ${response.status}`)
 
@@ -114,10 +182,10 @@ export async function checkAPIHealth(): Promise<any> {
     }
 
     const data = await response.json()
-    console.log('✅ [API] Backend status:', data)
+    console.log('✅ [API] API status:', data)
     return data
   } catch (error) {
-    console.error('❌ [API] Backend status check failed:', error)
+    console.error('❌ [API] API status check failed:', error)
     throw error
   }
 }

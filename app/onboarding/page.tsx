@@ -61,6 +61,7 @@ function OnboardingContent() {
   const [generating, setGenerating] = useState(false)
   const [generationProgress, setGenerationProgress] = useState(0)
   const [generationMessage, setGenerationMessage] = useState("")
+  const [generationSuccess, setGenerationSuccess] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [childId, setChildId] = useState<string | null>(null)
   
@@ -72,7 +73,7 @@ function OnboardingContent() {
     childGender: "laki-laki" as "laki-laki" | "perempuan",
     allergies: [] as string[],
     localFoods: [] as string[],
-    region: "Jakarta",
+     region: "pesisir",
   })
 
   useEffect(() => {
@@ -188,24 +189,14 @@ function OnboardingContent() {
   const generateMenu = async () => {
     setGenerating(true)
     setGenerationProgress(0)
+    setGenerationSuccess(false)
     setGenerationMessage("Mempersiapkan data anak...")
 
     try {
-      // Progress simulation
-      const progressSteps = [
-        { progress: 20, message: "Menganalisis kebutuhan nutrisi..." },
-        { progress: 40, message: "Mencari bahan makanan lokal..." },
-        { progress: 60, message: "Menyusun menu MPASI..." },
-        { progress: 80, message: "Memvalidasi menu..." },
-        { progress: 100, message: "Menyelesaikan..." }
-      ]
-
-      // Simulate progress updates
-      for (const step of progressSteps) {
-        await new Promise(resolve => setTimeout(resolve, 800))
-        setGenerationProgress(step.progress)
-        setGenerationMessage(step.message)
-      }
+      // Initial preparation
+      await new Promise(resolve => setTimeout(resolve, 800))
+      setGenerationProgress(10)
+      setGenerationMessage("Menganalisis profil kesehatan anak...")
 
       // Prepare user profile for API
       const userProfile = childToUserProfile(
@@ -217,27 +208,69 @@ function OnboardingContent() {
         formData.region
       )
 
+      await new Promise(resolve => setTimeout(resolve, 800))
+      setGenerationProgress(20)
+      setGenerationMessage("Menghitung kebutuhan nutrisi harian...")
+
       const request: MenuPlanRequest = {
         user_profile: userProfile,
         jumlah_hari: 7,
         preferensi_tambahan: `Makanan lokal tersedia: ${formData.localFoods.join(', ')}`
       }
 
-      // Generate menu plan
-      const menuPlan = await generateMenuPlan(request)
+      await new Promise(resolve => setTimeout(resolve, 800))
+      setGenerationProgress(35)
+      setGenerationMessage("Menghubungi AI untuk rekomendasi menu...")
+
+      // Start API call with progress simulation
+      const menuPlanPromise = generateMenuPlan(request)
       
-      // Store menu plan in localStorage for now (you can save to database later)
+      // Simulate progress during API call
+      const progressSteps = [
+        { progress: 50, message: "Menganalisis bahan makanan lokal...", delay: 1000 },
+        { progress: 65, message: "Menyusun kombinasi menu bergizi...", delay: 1500 },
+        { progress: 75, message: "Menghitung nilai nutrisi...", delay: 1200 },
+        { progress: 85, message: "Memvalidasi menu dengan standar MPASI...", delay: 1000 },
+        { progress: 95, message: "Finalisasi rekomendasi menu...", delay: 800 }
+      ]
+
+      // Run progress updates alongside API call
+      const progressPromise = (async () => {
+        for (const step of progressSteps) {
+          await new Promise(resolve => setTimeout(resolve, step.delay))
+          setGenerationProgress(step.progress)
+          setGenerationMessage(step.message)
+        }
+      })()
+
+      // Wait for API to complete
+      const menuPlan = await menuPlanPromise
+      
+      // Wait for progress animation to catch up if API is faster
+      await progressPromise
+      
+      setGenerationProgress(100)
+      setGenerationSuccess(true)
+      setGenerationMessage("Menu MPASI berhasil dibuat! 🎉")
+      
+      // Store menu plan in localStorage
       safeLocalStorage.setItem('currentMenuPlan', JSON.stringify(menuPlan))
       safeLocalStorage.setItem('currentChildData', JSON.stringify(formData))
 
-      await new Promise(resolve => setTimeout(resolve, 500))
+      // Show success state for a moment before redirect
+      await new Promise(resolve => setTimeout(resolve, 1500))
       
       router.push("/planner")
     } catch (error) {
       console.error('Error generating menu:', error)
-      alert('Terjadi kesalahan saat membuat menu. Silakan coba lagi.')
-    } finally {
       setGenerating(false)
+      
+      // Show user-friendly error message
+      const errorMessage = error instanceof Error 
+        ? `Terjadi kesalahan: ${error.message}` 
+        : 'Terjadi kesalahan saat membuat menu. Silakan coba lagi.'
+      
+      alert(errorMessage)
     }
   }
 
@@ -287,6 +320,7 @@ function OnboardingContent() {
         isVisible={generating} 
         progress={generationProgress}
         message={generationMessage}
+        isSuccess={generationSuccess}
       />
       
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
@@ -409,14 +443,15 @@ function OnboardingContent() {
 
                   <div>
                     <label className="block text-sm font-semibold text-eastern-blue-900 mb-2">Daerah/Wilayah</label>
-                    <input
-                      type="text"
-                      name="region"
-                      value={formData.region}
-                      onChange={handleInputChange}
-                      placeholder="Contoh: Jakarta"
-                      className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
-                    />
+                      <select
+                        name="region"
+                        value={formData.region}
+                        onChange={handleInputChange}
+                        className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
+                      >
+                        <option value="pesisir">Pesisir</option>
+                        <option value="pegunungan">Pegunungan</option>
+                      </select>
                   </div>
                 </div>
               )}
