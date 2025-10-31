@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ChevronLeft, Baby, Plus, ArrowRight, ChevronRight, AlertCircle, Clock, Utensils, Scale, Zap, Loader2 } from "lucide-react"
 import { useAuth } from '@/hooks/use-auth'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { getChildren, Child } from '@/lib/supabase'
 import { 
   generateMenuPlan, 
@@ -56,6 +57,8 @@ export default function MenuPlanPage() {
   const [menuResponse, setMenuResponse] = useState<MenuPlanResponse | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
   
+  const router = useRouter()
+  const searchParams = useSearchParams()
   const { user, loading: authLoading } = useAuth()
   
   // Ref to track if component is mounted to prevent state updates on unmounted components
@@ -181,13 +184,68 @@ export default function MenuPlanPage() {
   // Options for form
   const allergyOptions = ["Telur", "Kacang", "Susu", "Kedelai", "Gandum", "Ikan", "Udang", "Kacang Pohon"]
   const regionOptions = [
-    { value: "Jakarta", label: "Jakarta" },
-    { value: "Bandung", label: "Bandung" },
-    { value: "Surabaya", label: "Surabaya" },
-    { value: "Medan", label: "Medan" },
-    { value: "Makassar", label: "Makassar" },
+    // Sumatra
+    { value: "Aceh", label: "Aceh" },
+    { value: "Sumatera Utara", label: "Sumatera Utara" },
+    { value: "Sumatera Barat", label: "Sumatera Barat" },
+    { value: "Riau", label: "Riau" },
+    { value: "Kepulauan Riau", label: "Kepulauan Riau" },
+    { value: "Jambi", label: "Jambi" },
+    { value: "Sumatera Selatan", label: "Sumatera Selatan" },
+    { value: "Bangka Belitung", label: "Bangka Belitung" },
+    { value: "Bengkulu", label: "Bengkulu" },
+    { value: "Lampung", label: "Lampung" },
+    
+    // Jawa
+    { value: "DKI Jakarta", label: "DKI Jakarta" },
+    { value: "Jawa Barat", label: "Jawa Barat" },
+    { value: "Jawa Tengah", label: "Jawa Tengah" },
+    { value: "Jawa Timur", label: "Jawa Timur" },
+    { value: "Banten", label: "Banten" },
     { value: "Yogyakarta", label: "Yogyakarta" },
-    { value: "Semarang", label: "Semarang" }
+    
+    // Kalimantan
+    { value: "Kalimantan Barat", label: "Kalimantan Barat" },
+    { value: "Kalimantan Tengah", label: "Kalimantan Tengah" },
+    { value: "Kalimantan Selatan", label: "Kalimantan Selatan" },
+    { value: "Kalimantan Timur", label: "Kalimantan Timur" },
+    { value: "Kalimantan Utara", label: "Kalimantan Utara" },
+    
+    // Sulawesi
+    { value: "Sulawesi Utara", label: "Sulawesi Utara" },
+    { value: "Sulawesi Tengah", label: "Sulawesi Tengah" },
+    { value: "Sulawesi Selatan", label: "Sulawesi Selatan" },
+    { value: "Sulawesi Tenggara", label: "Sulawesi Tenggara" },
+    { value: "Gorontalo", label: "Gorontalo" },
+    { value: "Sulawesi Barat", label: "Sulawesi Barat" },
+    
+    // Bali dan Nusa Tenggara
+    { value: "Bali", label: "Bali" },
+    { value: "Nusa Tenggara Barat", label: "Nusa Tenggara Barat" },
+    { value: "Nusa Tenggara Timur", label: "Nusa Tenggara Timur" },
+    
+    // Maluku dan Papua
+    { value: "Maluku", label: "Maluku" },
+    { value: "Maluku Utara", label: "Maluku Utara" },
+    { value: "Papua", label: "Papua" },
+    { value: "Papua Barat", label: "Papua Barat" },
+    { value: "Papua Tengah", label: "Papua Tengah" },
+    { value: "Papua Pegunungan", label: "Papua Pegunungan" },
+    { value: "Papua Selatan", label: "Papua Selatan" },
+    
+    // Additional major cities
+    { value: "Medan", label: "Medan" },
+    { value: "Palembang", label: "Palembang" },
+    { value: "Padang", label: "Padang" },
+    { value: "Bandar Lampung", label: "Bandar Lampung" },
+    { value: "Bandung", label: "Bandung" },
+    { value: "Semarang", label: "Semarang" },
+    { value: "Surabaya", label: "Surabaya" },
+    { value: "Malang", label: "Malang" },
+    { value: "Denpasar", label: "Denpasar" },
+    { value: "Makassar", label: "Makassar" },
+    { value: "Manado", label: "Manado" },
+    { value: "Kupang", label: "Kupang" }
   ]
 
   // Initialize from cache on mount - runs ONCE
@@ -247,6 +305,16 @@ export default function MenuPlanPage() {
           } else if (isMountedRef.current) {
             console.log('[MENU-PLAN] Children loaded:', data?.length || 0)
             setChildren(data || [])
+            
+            // Check if there's a childId in URL parameters and auto-select that child
+            const childId = searchParams.get('childId')
+            if (childId) {
+              const child = data?.find(c => c.id === childId)
+              if (child) {
+                console.log('[MENU-PLAN] Auto-selecting child from URL:', child.name)
+                handleChildSelect(child)
+              }
+            }
           }
         } catch (error) {
           console.error('[MENU-PLAN] Error loading children:', error)
@@ -529,8 +597,12 @@ export default function MenuPlanPage() {
                       <Button 
                         size="sm"
                         className="w-full bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 hover:opacity-90 text-white"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleChildSelect(child);
+                        }}
                       >
-                        Dapatkan Rekomendasi Menu
+                        Lihat MPASinya
                       </Button>
                     </Card>
                   </motion.div>
@@ -655,7 +727,7 @@ export default function MenuPlanPage() {
                     <label className="block text-eastern-blue-900 font-semibold mb-2">
                       Jenis Kelamin
                     </label>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <button
                         type="button"
                         onClick={() => setGuestData(prev => ({ ...prev, childGender: 'laki-laki' }))}
@@ -767,6 +839,83 @@ export default function MenuPlanPage() {
                     ))}
                   </div>
 
+                  {/* Custom allergy input */}
+                  <div className="mt-4">
+                    <label className="block text-eastern-blue-900 font-semibold mb-2">
+                      Tambahkan Alergi Lain (opsional)
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        placeholder="Contoh: gluten, kucing"
+                        className="flex-1 px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                            const newAllergy = e.currentTarget.value.trim();
+                            if (!guestData.allergies.includes(newAllergy)) {
+                              setGuestData(prev => ({
+                                ...prev,
+                                allergies: [...prev.allergies, newAllergy]
+                              }));
+                            }
+                            e.currentTarget.value = '';
+                          }
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        onClick={(e) => {
+                          const input = e.currentTarget.parentElement?.querySelector('input');
+                          if (input && input.value.trim()) {
+                            const newAllergy = input.value.trim();
+                            if (!guestData.allergies.includes(newAllergy)) {
+                              setGuestData(prev => ({
+                                ...prev,
+                                allergies: [...prev.allergies, newAllergy]
+                              }));
+                            }
+                            input.value = '';
+                          }
+                        }}
+                        className="bg-eastern-blue-500 hover:bg-eastern-blue-600 sm:mt-0 mt-2"
+                      >
+                        Tambah
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Display added custom allergies */}
+                  {guestData.allergies.some(allergy => !allergyOptions.includes(allergy)) && (
+                    <div className="mt-3">
+                      <p className="text-sm font-medium text-eastern-blue-800 mb-2">Alergi yang ditambahkan:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {guestData.allergies
+                          .filter(allergy => !allergyOptions.includes(allergy))
+                          .map((allergy, idx) => (
+                            <div 
+                              key={`custom-${idx}`} 
+                              className="bg-orange-100 text-orange-800 px-3 py-1 rounded-full flex items-center text-sm"
+                            >
+                              <span>{allergy}</span>
+                              <button 
+                                type="button"
+                                onClick={() => {
+                                  setGuestData(prev => ({
+                                    ...prev,
+                                    allergies: prev.allergies.filter(a => a !== allergy)
+                                  }));
+                                }}
+                                className="ml-2 text-orange-600 hover:text-orange-800"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))
+                        }
+                      </div>
+                    </div>
+                  )}
+
                   <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl flex gap-3">
                     <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
                     <p className="text-sm text-yellow-800">
@@ -820,12 +969,12 @@ export default function MenuPlanPage() {
             </motion.div>
 
             {/* Navigation Buttons */}
-            <div className="flex gap-4 mt-12">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-8 sm:mt-12">
               <Button
                 onClick={handleGuestBack}
                 disabled={guestStep === 1}
                 variant="outline"
-                className="flex-1 py-3 border-eastern-blue-300 text-eastern-blue-600 hover:bg-eastern-blue-50 disabled:opacity-50 bg-transparent"
+                className="flex-1 py-3 border-eastern-blue-300 text-eastern-blue-600 hover:bg-eastern-blue-50 disabled:opacity-50 bg-transparent sm:mt-0"
               >
                 <ChevronLeft className="w-5 h-5 mr-2" />
                 Kembali

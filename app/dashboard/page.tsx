@@ -16,6 +16,8 @@ export default function DashboardPage() {
   const [showAddForm, setShowAddForm] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [editingChildId, setEditingChildId] = useState<string | null>(null)
+  const [currentAllergyInput, setCurrentAllergyInput] = useState('')
   const [formData, setFormData] = useState({
     name: '',
     age: '', // Usia dalam bulan
@@ -101,21 +103,42 @@ export default function DashboardPage() {
         gender: formData.gender,
         weight: formData.weight ? parseFloat(formData.weight) : null,
         height: formData.height ? parseInt(formData.height) : null,
-        allergies: formData.allergies ? formData.allergies.split(',').map(a => a.trim()).filter(a => a) : [],
+        allergies: formData.allergies ? formData.allergies.split(',').map(a => a.trim()).filter(a => a.length > 0) : [],
         region: formData.region || 'Jakarta',
         age: parseInt(formData.age)
       }
 
       console.log('Submitting child data:', childData) // Debug log
 
-      const { data, error } = await createChild(childData)
+      let result;
+      if (editingChildId) {
+        // Update existing child
+        result = await updateChild(editingChildId, childData);
+        console.log('Child updated successfully:', result.data);
+      } else {
+        // Create new child
+        result = await createChild(childData);
+        console.log('Child created successfully:', result.data);
+      }
+      
+      const { data, error } = result;
       
       if (error) {
         console.error('Supabase error:', error)
         alert(`Error: ${error.message || 'Tidak dapat menyimpan data. Periksa koneksi internet dan coba lagi.'}`)
       } else if (data) {
-        console.log('Child created successfully:', data)
-        setChildren(prev => [data, ...prev])
+        if (editingChildId) {
+          // Update the existing child in the list
+          setChildren(prev => prev.map(child => 
+            child.id === editingChildId ? data : child
+          ));
+          alert('Data anak berhasil diperbarui!');
+        } else {
+          // Add new child to the list
+          setChildren(prev => [data, ...prev]);
+          alert('Data anak berhasil disimpan!');
+        }
+        // Reset form and editing state
         setFormData({
           name: '',
           age: '',
@@ -124,14 +147,14 @@ export default function DashboardPage() {
           height: '',
           allergies: '',
           region: 'Jakarta'
-        })
-        setShowAddForm(false)
-        alert('Data anak berhasil disimpan!')
+        });
+        setEditingChildId(null);
+        setShowAddForm(false);
       } else {
-        alert('Data tidak dapat disimpan. Coba lagi.')
+        alert('Data tidak dapat disimpan. Coba lagi.');
       }
     } catch (error) {
-      console.error('Error creating child:', error)
+      console.error('Error handling child data:', error)
       if (error instanceof Error) {
         alert(`Error: ${error.message}`)
       } else {
@@ -214,7 +237,7 @@ export default function DashboardPage() {
             className="mb-8"
           >
             <Card className="p-6 border-2 border-eastern-blue-200">
-              <h2 className="text-xl font-bold text-eastern-blue-900 mb-4">Tambah Data Anak</h2>
+              <h2 className="text-xl font-bold text-eastern-blue-900 mb-4">{editingChildId ? 'Edit Data Anak' : 'Tambah Data Anak'}</h2>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -295,26 +318,129 @@ export default function DashboardPage() {
                     <label className="block text-eastern-blue-900 font-semibold mb-2">
                       Daerah/Wilayah
                     </label>
-                    <input
-                      type="text"
+                    <select
                       name="region"
                       value={formData.region}
                       onChange={handleChange}
                       className="w-full px-4 py-3 border border-eastern-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-eastern-blue-500"
-                      placeholder="contoh: Jakarta"
-                    />
+                    >
+                      <option value="DKI Jakarta">DKI Jakarta</option>
+                      <option value="Jawa Barat">Jawa Barat</option>
+                      <option value="Jawa Tengah">Jawa Tengah</option>
+                      <option value="Jawa Timur">Jawa Timur</option>
+                      <option value="Yogyakarta">Yogyakarta</option>
+                      <option value="Banten">Banten</option>
+                      <option value="Bali">Bali</option>
+                      <option value="Sumatera Utara">Sumatera Utara</option>
+                      <option value="Sumatera Barat">Sumatera Barat</option>
+                      <option value="Riau">Riau</option>
+                      <option value="Kalimantan Timur">Kalimantan Timur</option>
+                      <option value="Sulawesi Selatan">Sulawesi Selatan</option>
+                      <option value="Aceh">Aceh</option>
+                      <option value="Sumatera Selatan">Sumatera Selatan</option>
+                      <option value="Bengkulu">Bengkulu</option>
+                      <option value="Lampung">Lampung</option>
+                      <option value="Kalimantan Barat">Kalimantan Barat</option>
+                      <option value="Kalimantan Tengah">Kalimantan Tengah</option>
+                      <option value="Kalimantan Selatan">Kalimantan Selatan</option>
+                      <option value="Kalimantan Utara">Kalimantan Utara</option>
+                      <option value="Sulawesi Utara">Sulawesi Utara</option>
+                      <option value="Sulawesi Tengah">Sulawesi Tengah</option>
+                      <option value="Sulawesi Tenggara">Sulawesi Tenggara</option>
+                      <option value="Gorontalo">Gorontalo</option>
+                      <option value="Sulawesi Barat">Sulawesi Barat</option>
+                      <option value="Nusa Tenggara Barat">Nusa Tenggara Barat</option>
+                      <option value="Nusa Tenggara Timur">Nusa Tenggara Timur</option>
+                      <option value="Maluku">Maluku</option>
+                      <option value="Maluku Utara">Maluku Utara</option>
+                      <option value="Papua">Papua</option>
+                      <option value="Papua Barat">Papua Barat</option>
+                    </select>
                   </div>
                 </div>
                 
                 <div>
                   <label className="block text-eastern-blue-900 font-semibold mb-2">
-                    Alergi (pisahkan dengan koma)
+                    Alergi
                   </label>
+                  
+                  {/* Current input method with add button */}
+                  <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                    <input
+                      type="text"
+                      placeholder="Contoh: susu sapi"
+                      className="flex-1 px-4 py-3 border border-eastern-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-eastern-blue-500"
+                      value={currentAllergyInput}
+                      onChange={(e) => setCurrentAllergyInput(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                          const newAllergy = e.currentTarget.value.trim();
+                          setFormData(prev => ({
+                            ...prev,
+                            allergies: prev.allergies ? `${prev.allergies}, ${newAllergy}` : newAllergy
+                          }));
+                          setCurrentAllergyInput('');
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (currentAllergyInput.trim()) {
+                          const newAllergy = currentAllergyInput.trim();
+                          setFormData(prev => ({
+                            ...prev,
+                            allergies: prev.allergies ? `${prev.allergies}, ${newAllergy}` : newAllergy
+                          }));
+                          setCurrentAllergyInput('');
+                        }
+                      }}
+                      className="bg-eastern-blue-500 hover:bg-eastern-blue-600 sm:mt-0 mt-2"
+                    >
+                      Tambah Alergi
+                    </Button>
+                  </div>
+                  
+                  {/* Display selected allergies */}
+                  {formData.allergies && (
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {formData.allergies.split(',').map((allergy, idx) => {
+                        const trimmedAllergy = allergy.trim();
+                        if (!trimmedAllergy) return null;
+                        return (
+                          <div 
+                            key={idx} 
+                            className="bg-orange-100 text-orange-800 px-3 py-1 rounded-full flex items-center text-sm"
+                          >
+                            <span>{trimmedAllergy}</span>
+                            <button 
+                              type="button"
+                              onClick={() => {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  allergies: prev.allergies
+                                    .split(',')
+                                    .map(a => a.trim())
+                                    .filter(a => a !== trimmedAllergy)
+                                    .join(', ')
+                                    .trim()
+                                }));
+                              }}
+                              className="ml-2 text-orange-600 hover:text-orange-800"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  
                   <textarea
                     name="allergies"
                     value={formData.allergies}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-eastern-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-eastern-blue-500 h-20"
+                    className="w-full px-4 py-3 border border-eastern-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-eastern-blue-500 h-10 opacity-0 absolute -z-10"
                     placeholder="contoh: susu sapi, telur, kacang"
                   />
                 </div>
@@ -325,11 +451,24 @@ export default function DashboardPage() {
                     disabled={submitting}
                     className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 hover:opacity-90 text-white"
                   >
-                    {submitting ? 'Menyimpan...' : 'Simpan Data'}
+                    {submitting ? (editingChildId ? 'Memperbarui...' : 'Menyimpan...') : (editingChildId ? 'Update Data' : 'Simpan Data')}
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => setShowAddForm(false)}
+                    onClick={() => {
+                      setShowAddForm(false);
+                      setEditingChildId(null); // Clear editing state
+                      // Reset form data to clear any values from editing
+                      setFormData({
+                        name: '',
+                        age: '',
+                        gender: 'laki-laki',
+                        weight: '',
+                        height: '',
+                        allergies: '',
+                        region: 'Jakarta'
+                      });
+                    }}
                     variant="outline"
                     className="border-eastern-blue-300 text-eastern-blue-700"
                   >
@@ -369,7 +508,24 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="outline" className="p-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="p-2"
+                        onClick={() => {
+                          setFormData({
+                            name: child.name,
+                            age: child.age?.toString() || '',
+                            gender: child.gender || 'laki-laki',
+                            weight: child.weight?.toString() || '',
+                            height: child.height?.toString() || '',
+                            allergies: child.allergies?.join(', ') || '',
+                            region: child.region || 'Jakarta'
+                          });
+                          setEditingChildId(child.id);
+                          setShowAddForm(true);
+                        }}
+                      >
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button 
@@ -428,7 +584,7 @@ export default function DashboardPage() {
                   </div>
                   
                   <div className="mt-4 pt-4 border-t border-eastern-blue-100">
-                    <Link href={`/onboarding?childId=${child.id}`}>
+                    <Link href={`/menu-plan?childId=${child.id}`}>
                       <Button 
                         size="sm"
                         className="w-full bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 hover:opacity-90 text-white"
