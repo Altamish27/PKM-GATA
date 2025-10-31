@@ -32,7 +32,7 @@ export default function OnboardingPage() {
 function OnboardingContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const [step, setStep] = useState(1)
   const [saving, setSaving] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -53,13 +53,15 @@ function OnboardingContent() {
   })
 
   useEffect(() => {
+    if (authLoading) return
+    
     const childIdParam = searchParams.get('childId')
     if (childIdParam && user) {
       setChildId(childIdParam)
       setIsEditing(true)
       loadChildData(childIdParam)
     }
-  }, [searchParams, user])
+  }, [searchParams, user, authLoading])
 
   const loadChildData = async (id: string) => {
     if (!user) return

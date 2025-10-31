@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef, useCallback, memo } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
@@ -56,7 +56,53 @@ export default function MenuPlanPage() {
   const [menuResponse, setMenuResponse] = useState<MenuPlanResponse | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
   
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
+  
+  // Ref to track if component is mounted to prevent state updates on unmounted components
+  const isMountedRef = useRef(true)
+  
+  // Ref to track if data has been initialized from cache
+  const cacheInitializedRef = useRef(false)
+
+  // Save menu to localStorage
+  const saveMenuToCache = (response: MenuPlanResponse, childData: any) => {
+    try {
+      const cacheData = {
+        menuResponse: response,
+        childData,
+        timestamp: Date.now()
+      }
+      localStorage.setItem('gata_menu_cache', JSON.stringify(cacheData))
+      console.log('💾 [MENU-PLAN] Menu saved to cache')
+    } catch (error) {
+      console.error('Error saving to cache:', error)
+    }
+  }
+
+  // Load menu from localStorage
+  const loadMenuFromCache = () => {
+    try {
+      const cached = localStorage.getItem('gata_menu_cache')
+      if (!cached) return null
+      
+      const cacheData = JSON.parse(cached)
+      
+      // Cache expires after 24 hours
+      const cacheAge = Date.now() - cacheData.timestamp
+      const cacheMaxAge = 24 * 60 * 60 * 1000 // 24 hours
+      
+      if (cacheAge > cacheMaxAge) {
+        localStorage.removeItem('gata_menu_cache')
+        return null
+      }
+      
+      console.log('📦 [MENU-PLAN] Menu loaded from cache')
+      return cacheData
+    } catch (error) {
+      console.error('Error loading from cache:', error)
+      return null
+    }
+  }
 
   // Generate menu using API
   const generateMenuFromAPI = async (childData: {
@@ -66,6 +112,8 @@ export default function MenuPlanPage() {
     allergies: string[]
     gender: 'laki-laki' | 'perempuan'
     region: string
+    childName?: string
+    motherName?: string
   }) => {
     setGeneratingMenu(true)
     setApiError(null)
@@ -101,22 +149,22 @@ export default function MenuPlanPage() {
       }
 
       console.log('📡 [MENU-PLAN] Mengirim request ke backend API...')
-      console.log('   Endpoint: POST /api/menu-plan')
+      console.log('   Endpoint: POST /api/generate-menu')
       console.log('   Request:', JSON.stringify(request, null, 2))
       
       const response = await generateMenuPlan(request)
       
       const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(2)
       console.log(`✅ [MENU-PLAN] Response diterima dalam ${elapsedTime} detik`)
-      console.log('📊 [MENU-PLAN] Kebutuhan gizi:', response.kebutuhan_gizi)
-      console.log('🍽️  [MENU-PLAN] Jumlah menu plan:', response.menu_plan.length)
+      console.log('📊 [MENU-PLAN] Response structure:', response)
       
-      if (response.menu_plan.length > 0) {
-        const firstPlan = response.menu_plan[0]
-        console.log(`   Total kalori hari 1: ${firstPlan.total_kalori} kkal`)
+      if (response.status === 'success' && response.data) {
+        console.log('🍽️  [MENU-PLAN] Menu data received:', Object.keys(response.data))
+        console.log('   Daily summary:', response.data.daily_summary)
       }
       
       setMenuResponse(response)
+      saveMenuToCache(response, childData)
       setGuestStep(6) // Move to results page
       
       console.log('🎉 [MENU-PLAN] Menu plan berhasil ditampilkan!')
@@ -142,31 +190,83 @@ export default function MenuPlanPage() {
     { value: "Semarang", label: "Semarang" }
   ]
 
+  // Initialize from cache on mount - runs ONCE
   useEffect(() => {
-    if (user) {
-      loadChildren()
-    } else {
-      setLoading(false)
-    }
-  }, [user])
-
-  const loadChildren = async () => {
-    if (!user) return
+    if (cacheInitializedRef.current) return
     
-    setLoading(true)
-    try {
-      const { data, error } = await getChildren(user.id)
-      if (error) {
-        console.error('Error loading children:', error)
-      } else {
-        setChildren(data || [])
+    console.log('[MENU-PLAN] Initializing from cache...')
+    const cached = loadMenuFromCache()
+    if (cached) {
+      console.log('[MENU-PLAN] Cache found, restoring...')
+      setMenuResponse(cached.menuResponse)
+      // Restore guest step if showing results
+      if (cached.menuResponse && cached.childData) {
+        setGuestStep(6)
+        // Restore guest data if it exists
+        if (cached.childData.motherName) {
+          setGuestData(prev => ({
+            ...prev,
+            motherName: cached.childData.motherName || '',
+            childName: cached.childData.childName || '',
+            childAge: cached.childData.age?.toString() || '',
+            childGender: cached.childData.gender || '',
+            childWeight: cached.childData.weight?.toString() || '',
+            childHeight: cached.childData.height?.toString() || '',
+            allergies: cached.childData.allergies || [],
+            region: cached.childData.region || ''
+          }))
+        }
       }
-    } catch (error) {
-      console.error('Error loading children:', error)
-    } finally {
-      setLoading(false)
+    } else {
+      console.log('[MENU-PLAN] No cache found')
     }
-  }
+    
+    cacheInitializedRef.current = true
+  }, [])
+
+  // Load children when auth completes - runs ONCE per auth state
+  useEffect(() => {
+    isMountedRef.current = true;
+    
+    // Early returns to prevent unnecessary runs
+    if (authLoading) {
+      console.log('[MENU-PLAN] Auth loading, skipping...')
+      return
+    }
+    
+    console.log('[MENU-PLAN] Auth ready, user:', !!user)
+    
+    const loadData = async () => {
+      if (user && isMountedRef.current) {
+        console.log('[MENU-PLAN] Loading children for user...')
+        setLoading(true)
+        try {
+          const { data, error } = await getChildren(user.id)
+          if (error) {
+            console.error('[MENU-PLAN] Error loading children:', error)
+          } else if (isMountedRef.current) {
+            console.log('[MENU-PLAN] Children loaded:', data?.length || 0)
+            setChildren(data || [])
+          }
+        } catch (error) {
+          console.error('[MENU-PLAN] Error loading children:', error)
+        } finally {
+          if (isMountedRef.current) {
+            setLoading(false)
+          }
+        }
+      } else if (isMountedRef.current) {
+        console.log('[MENU-PLAN] No user, guest mode')
+        setLoading(false)
+      }
+    }
+    
+    loadData()
+    
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [user, authLoading]) // Only re-run when user or authLoading changes
 
   const calculateAge = (birthDate: string) => {
     const today = new Date()
@@ -203,15 +303,24 @@ export default function MenuPlanPage() {
     setSelectedChild(child)
     
     // Generate menu from API
+    if (!child.birth_date) {
+      setApiError('Data tanggal lahir tidak lengkap')
+      return
+    }
+    
     const ageInMonths = calculateAgeInMonths(child.birth_date)
-    await generateMenuFromAPI({
+    const childData = {
       age: ageInMonths,
       weight: child.weight || 8,
       height: child.height || 70,
       allergies: child.allergies || [],
       gender: child.gender || 'laki-laki',
-      region: 'Jakarta' // Could be added to child model later
-    })
+      region: 'Jakarta', // Could be added to child model later
+      childName: child.name,
+      motherName: user?.email || ''
+    }
+    
+    await generateMenuFromAPI(childData)
   }
 
   const handleGuestNext = async () => {
@@ -223,7 +332,9 @@ export default function MenuPlanPage() {
         height: parseFloat(guestData.childHeight),
         allergies: guestData.allergies,
         gender: guestData.childGender as 'laki-laki' | 'perempuan',
-        region: guestData.region
+        region: guestData.region,
+        childName: guestData.childName,
+        motherName: guestData.motherName
       })
     } else if (guestStep < 6) {
       setGuestStep(guestStep + 1)
@@ -253,20 +364,38 @@ export default function MenuPlanPage() {
     }
   }
 
-  // Loading screen
-  if (loading) {
+  // Simplified loading logic - only show loading on initial mount
+  const isInitialLoading = authLoading && !cacheInitializedRef.current
+  const isLoadingChildren = loading && user && !menuResponse && cacheInitializedRef.current
+  
+  if (isInitialLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
         <div className="container mx-auto max-w-6xl">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600 mx-auto mb-4"></div>
-              <p className="text-eastern-blue-600">Memuat data...</p>
+              <p className="text-eastern-blue-600">Memuat...</p>
             </div>
           </div>
         </div>
       </div>
-    )
+    );
+  }
+  
+  if (isLoadingChildren) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+        <div className="container mx-auto max-w-6xl">
+          <div className="flex items-center justify-center min-h-[400px]">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600 mx-auto mb-4"></div>
+              <p className="text-eastern-blue-600">Memuat data anak...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // LOGGED IN USER - Show children list
@@ -342,7 +471,7 @@ export default function MenuPlanPage() {
                           <div>
                             <h3 className="text-lg font-bold text-eastern-blue-900">{child.name}</h3>
                             <p className="text-eastern-blue-600 text-sm">
-                              {calculateAge(child.birth_date)}
+                              {child.birth_date ? calculateAge(child.birth_date) : 'Tanggal lahir belum diisi'}
                             </p>
                           </div>
                         </div>
@@ -350,16 +479,18 @@ export default function MenuPlanPage() {
                       </div>
                       
                       <div className="space-y-2 text-sm text-eastern-blue-700 mb-4">
-                        <div className="flex justify-between">
-                          <span>Lahir:</span>
-                          <span className="font-medium">
-                            {new Date(child.birth_date).toLocaleDateString('id-ID', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric'
-                            })}
-                          </span>
-                        </div>
+                        {child.birth_date && (
+                          <div className="flex justify-between">
+                            <span>Lahir:</span>
+                            <span className="font-medium">
+                              {new Date(child.birth_date).toLocaleDateString('id-ID', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric'
+                              })}
+                            </span>
+                          </div>
+                        )}
                         {child.weight && (
                           <div className="flex justify-between">
                             <span>Berat:</span>
@@ -719,21 +850,60 @@ export default function MenuPlanPage() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
         <div className="container mx-auto max-w-6xl">
-          <Button
-            onClick={() => {
-              if (user) {
-                setSelectedChild(null)
-                setGuestStep(1)
-              } else {
-                setGuestStep(5)
-              }
-            }}
-            variant="outline"
-            className="mb-6 border-eastern-blue-300 text-eastern-blue-700"
-          >
-            <ChevronLeft size={20} />
-            {user ? 'Pilih Anak Lain' : 'Ubah Data'}
-          </Button>
+          <div className="flex gap-4 mb-6">
+            <Button
+              onClick={() => {
+                if (user) {
+                  setSelectedChild(null)
+                  setMenuResponse(null)
+                  setGuestStep(1)
+                  localStorage.removeItem('gata_menu_cache')
+                } else {
+                  setGuestStep(5)
+                }
+              }}
+              variant="outline"
+              className="border-eastern-blue-300 text-eastern-blue-700"
+            >
+              <ChevronLeft size={20} />
+              {user ? 'Pilih Anak Lain' : 'Ubah Data'}
+            </Button>
+            
+            <Button
+              onClick={() => {
+                localStorage.removeItem('gata_menu_cache')
+                setMenuResponse(null)
+                setApiError(null)
+                if (selectedChild && selectedChild.birth_date) {
+                  const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
+                  generateMenuFromAPI({
+                    age: ageInMonths,
+                    weight: selectedChild.weight || 8,
+                    height: selectedChild.height || 70,
+                    allergies: selectedChild.allergies || [],
+                    gender: selectedChild.gender || 'laki-laki',
+                    region: 'Jakarta',
+                    childName: selectedChild.name,
+                    motherName: user?.email || ''
+                  })
+                } else {
+                  generateMenuFromAPI({
+                    age: parseInt(guestData.childAge),
+                    weight: parseFloat(guestData.childWeight),
+                    height: parseFloat(guestData.childHeight),
+                    allergies: guestData.allergies,
+                    gender: guestData.childGender as 'laki-laki' | 'perempuan',
+                    region: guestData.region,
+                    childName: guestData.childName,
+                    motherName: guestData.motherName
+                  })
+                }
+              }}
+              className="bg-gradient-to-r from-green-500 to-green-600 text-white"
+            >
+              🔄 Generate Menu Baru
+            </Button>
+          </div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -818,7 +988,7 @@ export default function MenuPlanPage() {
                 </div>
                 <Button 
                   onClick={() => {
-                    if (selectedChild) {
+                    if (selectedChild && selectedChild.birth_date) {
                       const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
                       generateMenuFromAPI({
                         age: ageInMonths,
@@ -847,40 +1017,55 @@ export default function MenuPlanPage() {
             )}
 
             {/* Menu Recommendations from API */}
-            {menuResponse && !generatingMenu && menuResponse.menu_plan.map((dayPlan, dayIndex) => (
-              <div key={dayIndex} className="space-y-6">
+            {menuResponse && !generatingMenu && menuResponse.data && (
+              <div className="space-y-6">
                 {/* Display nutrition requirements */}
-                {dayIndex === 0 && (
+                {menuResponse.data.daily_summary && (
                   <Card className="p-6 bg-gradient-to-r from-green-50 to-green-100 border-green-200">
                     <h3 className="text-xl font-bold text-green-900 mb-4">📊 Kebutuhan Gizi Harian</h3>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                       <div className="bg-white p-3 rounded-lg shadow">
                         <div className="text-sm text-green-700">Energi</div>
-                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.energi}</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_energy_kcal}
+                        </div>
                         <div className="text-xs text-green-600">kkal</div>
                       </div>
                       <div className="bg-white p-3 rounded-lg shadow">
                         <div className="text-sm text-green-700">Protein</div>
-                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.protein}</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_protein_g}
+                        </div>
+                        <div className="text-xs text-green-600">gram</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Karbohidrat</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_carbs_g}
+                        </div>
                         <div className="text-xs text-green-600">gram</div>
                       </div>
                       <div className="bg-white p-3 rounded-lg shadow">
                         <div className="text-sm text-green-700">Lemak</div>
-                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.lemak}</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_fat_g}
+                        </div>
                         <div className="text-xs text-green-600">gram</div>
                       </div>
-                      <div className="bg-white p-3 rounded-lg shadow">
-                        <div className="text-sm text-green-700">Kalsium</div>
-                        <div className="text-2xl font-bold text-green-900">{menuResponse.kebutuhan_gizi.kalsium}</div>
-                        <div className="text-xs text-green-600">mg</div>
-                      </div>
                     </div>
+                    {menuResponse.data.daily_summary.akg_compliance && (
+                      <div className="mt-4 p-3 bg-white bg-opacity-60 rounded-lg">
+                        <p className="text-sm text-green-800">
+                          <strong>Kepatuhan AKG:</strong> {menuResponse.data.daily_summary.akg_compliance}
+                        </p>
+                      </div>
+                    )}
                   </Card>
                 )}
 
                 <div className="text-center mb-6">
                   <h2 className="text-2xl font-bold text-eastern-blue-900 mb-2">
-                    Menu Hari ke-{dayPlan.hari}
+                    Menu Harian MPASI
                   </h2>
                   <p className="text-eastern-blue-700">
                     Jadwal makan sehari dengan bahan dan kandungan gizi
@@ -889,11 +1074,11 @@ export default function MenuPlanPage() {
 
                 {/* Render each meal */}
                 {[
-                  { meal: dayPlan.pagi, label: 'Sarapan', icon: '🌅', color: 'from-orange-100 to-orange-200' },
-                  { meal: dayPlan.selingan_pagi, label: 'Selingan Pagi', icon: '🍎', color: 'from-green-100 to-green-200' },
-                  { meal: dayPlan.siang, label: 'Makan Siang', icon: '☀️', color: 'from-yellow-100 to-yellow-200' },
-                  { meal: dayPlan.selingan_sore, label: 'Selingan Sore', icon: '🥨', color: 'from-purple-100 to-purple-200' },
-                  { meal: dayPlan.malam, label: 'Makan Malam', icon: '🌙', color: 'from-blue-100 to-blue-200' }
+                  { meal: menuResponse.data.breakfast, label: 'Sarapan', icon: '🌅', color: 'from-orange-100 to-orange-200' },
+                  { meal: menuResponse.data.morning_snack, label: 'Selingan Pagi', icon: '🍎', color: 'from-green-100 to-green-200' },
+                  { meal: menuResponse.data.lunch, label: 'Makan Siang', icon: '☀️', color: 'from-yellow-100 to-yellow-200' },
+                  { meal: menuResponse.data.afternoon_snack, label: 'Selingan Sore', icon: '🥨', color: 'from-purple-100 to-purple-200' },
+                  { meal: menuResponse.data.dinner, label: 'Makan Malam', icon: '🌙', color: 'from-blue-100 to-blue-200' }
                 ].map((mealSlot, idx) => (
                   <motion.div
                     key={idx}
@@ -910,14 +1095,14 @@ export default function MenuPlanPage() {
                               <h3 className="text-lg font-bold text-gray-800">{mealSlot.label}</h3>
                               <div className="flex items-center text-sm text-gray-600">
                                 <Clock className="w-4 h-4 mr-1" />
-                                {mealSlot.meal.waktu}
+                                {mealSlot.meal?.time || '-'}
                               </div>
                             </div>
                           </div>
-                          {mealSlot.meal.kalori && (
+                          {mealSlot.meal?.nutrition?.energy_kcal && (
                             <div className="text-right">
                               <div className="text-sm font-medium text-gray-600">Kalori</div>
-                              <div className="text-xl font-bold text-gray-800">{mealSlot.meal.kalori}</div>
+                              <div className="text-xl font-bold text-gray-800">{mealSlot.meal.nutrition.energy_kcal}</div>
                             </div>
                           )}
                         </div>
@@ -927,7 +1112,7 @@ export default function MenuPlanPage() {
                         <div className="mb-4">
                           <h4 className="text-xl font-bold text-eastern-blue-900 mb-2 flex items-center">
                             <Utensils className="w-5 h-5 mr-2" />
-                            {mealSlot.meal.menu}
+                            {mealSlot.meal?.menu_name || 'Menu'}
                           </h4>
                         </div>
 
@@ -939,7 +1124,7 @@ export default function MenuPlanPage() {
                               Bahan-bahan:
                             </h5>
                             <ul className="space-y-1">
-                              {mealSlot.meal.bahan.map((ingredient: string, i: number) => (
+                              {(mealSlot.meal?.ingredients || []).map((ingredient: string, i: number) => (
                                 <li key={i} className="text-sm text-eastern-blue-700 flex items-start">
                                   <span className="w-2 h-2 bg-eastern-blue-400 rounded-full mt-2 mr-2 flex-shrink-0"></span>
                                   {ingredient}
@@ -948,28 +1133,40 @@ export default function MenuPlanPage() {
                             </ul>
                             <div className="mt-3 text-sm">
                               <span className="font-semibold text-eastern-blue-800">Porsi: </span>
-                              <span className="text-eastern-blue-700">{mealSlot.meal.porsi}</span>
+                              <span className="text-eastern-blue-700">{mealSlot.meal?.portion || '-'}</span>
                             </div>
                           </div>
 
                           {/* Kandungan Gizi */}
-                          {(mealSlot.meal.kalori || mealSlot.meal.protein) && (
+                          {mealSlot.meal?.nutrition && (
                             <div>
                               <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
                                 <Zap className="w-4 h-4 mr-2" />
                                 Kandungan Gizi:
                               </h5>
                               <div className="grid grid-cols-2 gap-2 text-sm">
-                                {mealSlot.meal.kalori && (
+                                {mealSlot.meal.nutrition.energy_kcal && (
                                   <div className="bg-eastern-blue-50 p-2 rounded">
                                     <div className="font-medium text-eastern-blue-900">Kalori</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.kalori} kkal</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.energy_kcal} kkal</div>
                                   </div>
                                 )}
-                                {mealSlot.meal.protein && (
+                                {mealSlot.meal.nutrition.protein_g && (
                                   <div className="bg-eastern-blue-50 p-2 rounded">
                                     <div className="font-medium text-eastern-blue-900">Protein</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.protein}g</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.protein_g}g</div>
+                                  </div>
+                                )}
+                                {mealSlot.meal.nutrition.carbs_g && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Karbohidrat</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.carbs_g}g</div>
+                                  </div>
+                                )}
+                                {mealSlot.meal.nutrition.fat_g && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Lemak</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.fat_g}g</div>
                                   </div>
                                 )}
                               </div>
@@ -978,42 +1175,28 @@ export default function MenuPlanPage() {
                         </div>
 
                         {/* Cara Pembuatan */}
-                        {mealSlot.meal.cara_membuat && (
+                        {mealSlot.meal?.instructions && Array.isArray(mealSlot.meal.instructions) && (
                           <div className="mt-4">
                             <h5 className="font-semibold text-eastern-blue-800 mb-2">Cara Pembuatan:</h5>
-                            <p className="text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg">
-                              {mealSlot.meal.cara_membuat}
-                            </p>
+                            <ol className="list-decimal list-inside text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg space-y-1">
+                              {mealSlot.meal.instructions.map((step: string, i: number) => (
+                                <li key={i}>{step}</li>
+                              ))}
+                            </ol>
                           </div>
                         )}
                       </div>
                     </Card>
                   </motion.div>
                 ))}
-
-                {/* Total Kalori Harian */}
-                {dayPlan.total_kalori && (
-                  <Card className="p-6 bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white">
-                    <h3 className="text-xl font-bold mb-2 text-center">📊 Total Gizi Harian</h3>
-                    <div className="text-center">
-                      <div className="text-4xl font-bold mb-2">{dayPlan.total_kalori}</div>
-                      <div className="text-lg opacity-90">Total Kalori</div>
-                    </div>
-                    {dayPlan.catatan && (
-                      <div className="mt-4 p-3 bg-white bg-opacity-20 rounded-lg">
-                        <p className="text-sm text-center">{dayPlan.catatan}</p>
-                      </div>
-                    )}
-                  </Card>
-                )}
               </div>
-            ))}
+            )}
 
             {/* Rekomendasi Umum */}
-            {menuResponse && !generatingMenu && (
+            {menuResponse && !generatingMenu && menuResponse.recommendation && (
               <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
                 <h3 className="text-xl font-bold text-purple-900 mb-4">💡 Rekomendasi dari Ahli Gizi</h3>
-                <p className="text-purple-800 whitespace-pre-line">{menuResponse.rekomendasi_umum}</p>
+                <p className="text-purple-800 whitespace-pre-line">{menuResponse.recommendation}</p>
               </Card>
             )}
 
@@ -1026,7 +1209,9 @@ export default function MenuPlanPage() {
                   {selectedChild.gender && (
                     <p><span className="font-medium">Jenis Kelamin:</span> {selectedChild.gender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
                   )}
-                  <p><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
+                  {selectedChild.birth_date && (
+                    <p><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
+                  )}
                   {selectedChild.weight && <p><span className="font-medium">Berat:</span> {selectedChild.weight} kg</p>}
                   {selectedChild.height && <p><span className="font-medium">Tinggi:</span> {selectedChild.height} cm</p>}
                   {selectedChild.allergies && selectedChild.allergies.length > 0 && (

@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { User, AuthError, Session } from '@supabase/supabase-js'
 import { supabase, Profile, createProfile, getProfile } from '@/lib/supabase'
 
@@ -21,40 +21,82 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        fetchProfile(session.user.id)
+    let mounted = true
+
+    const fetchProfile = async (userId: string) => {
+      try {
+        const { data, error } = await getProfile(userId)
+        if (error) {
+          console.warn('Profile fetch error (non-critical):', error.message)
+          return // Don't throw, just continue
+        }
+        if (mounted) {
+          setProfile(data)
+        }
+      } catch (error) {
+        console.warn('Profile fetch failed (non-critical):', error)
+        // Continue anyway - profile is optional
       }
-      setLoading(false)
-    })
+    }
+
+    const initializeAuth = async () => {
+      try {
+        console.log('[AUTH] Initializing...')
+        const { data: { session } } = await supabase.auth.getSession()
+        
+        if (!mounted) return
+
+        console.log('[AUTH] Session found:', !!session?.user)
+        setUser(session?.user ?? null)
+        
+        if (session?.user) {
+          // Fetch profile but don't block on it
+          fetchProfile(session.user.id).catch(() => {
+            console.log('[AUTH] Profile fetch failed, continuing without profile')
+          })
+        }
+        
+        // Always set loading to false after getting session
+        if (mounted) {
+          setLoading(false)
+          console.log('[AUTH] Initialization complete, loading = false')
+        }
+      } catch (error) {
+        console.error('Error initializing auth:', error)
+        if (mounted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    initializeAuth()
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event: string, session: Session | null) => {
-        setUser(session?.user ?? null)
-        if (session?.user) {
-          await fetchProfile(session.user.id)
-        } else {
+        if (!mounted) return
+        
+        console.log('[AUTH] State changed:', event)
+        
+        // Only update on meaningful events
+        if (event === 'SIGNED_OUT') {
+          setUser(null)
           setProfile(null)
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          setUser(session?.user ?? null)
+          if (session?.user) {
+            fetchProfile(session.user.id).catch(() => {})
+          }
         }
-        setLoading(false)
+        // Ignore INITIAL_SESSION to prevent duplicate processing
       }
     )
 
-    return () => subscription.unsubscribe()
-  }, [])
-
-  const fetchProfile = async (userId: string) => {
-    try {
-      const { data, error } = await getProfile(userId)
-      if (error) throw error
-      setProfile(data)
-    } catch (error) {
-      console.error('Error fetching profile:', error)
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
     }
-  }
+  }, []) // Empty dependency array - run once on mount
 
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({
@@ -87,14 +129,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut()
   }
 
-  const value = {
+  // Memoize context value to prevent unnecessary re-renders
+  const value = useMemo(() => ({
     user,
     profile,
     loading,
     signIn,
     signUp,
     signOut,
-  }
+  }), [user, profile, loading])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

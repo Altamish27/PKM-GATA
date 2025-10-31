@@ -26,40 +26,28 @@ export default function DashboardPage() {
     region: 'Jakarta'
   })
   
-  const { user, signOut } = useAuth()
+  const { user, loading: authLoading, signOut } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (!user) {
-      router.push('/login')
-    } else {
+    if (!authLoading && user) {
       loadChildren()
     }
-  }, [user, router])
+  }, [user, authLoading])
 
   const loadChildren = async () => {
     if (!user) return
     
     setLoading(true)
     try {
-      // Test connection first
-      const connectionTest = await testConnection()
-      if (!connectionTest.success) {
-        console.error('Database connection failed:', connectionTest.error)
-        alert('Tidak dapat terhubung ke database. Periksa koneksi internet.')
-        return
-      }
-
       const { data, error } = await getChildren(user.id)
       if (error) {
         console.error('Error loading children:', error)
-        alert(`Error loading data: ${error.message}`)
       } else {
         setChildren(data || [])
       }
     } catch (error) {
       console.error('Error loading children:', error)
-      alert('Terjadi kesalahan saat memuat data anak.')
     } finally {
       setLoading(false)
     }
@@ -183,18 +171,15 @@ export default function DashboardPage() {
     router.push('/')
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-eastern-blue-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600"></div>
-      </div>
-    )
-  }
-
   return (
     <ProtectedRoute requireAuth={true}>
-      <main className="min-h-screen bg-gradient-to-br from-eastern-blue-50 via-white to-eastern-blue-100 pt-20 pb-10">
-      <div className="container mx-auto px-4">
+      {loading ? (
+        <div className="min-h-screen flex items-center justify-center bg-eastern-blue-50">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600"></div>
+        </div>
+      ) : (
+        <main className="min-h-screen bg-gradient-to-br from-eastern-blue-50 via-white to-eastern-blue-100 pt-20 pb-10">
+          <div className="container mx-auto px-4">
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <div>
@@ -457,8 +442,9 @@ export default function DashboardPage() {
             ))
           )}
         </div>
-      </div>
-    </main>
+          </div>
+        </main>
+      )}
     </ProtectedRoute>
   )
 }

@@ -39,37 +39,40 @@ export interface MealPlan {
   catatan?: string
 }
 
-export interface MenuPlanResponse {
-  status: string
-  user_profile: UserProfile
-  kebutuhan_gizi: {
-    energi: number
-    protein: number
-    lemak: number
-    kalsium: number
-  }
-  menu_plan: MealPlan[]
-  rekomendasi_umum: string
-}
+// Backend `rag-backend-pkm_amli` returns a flexible structure (depends on RAG service).
+// We'll accept any and consumers can adapt as needed.
+export type MenuPlanResponse = any
 
 /**
  * Generate menu plan MPASI dari RAG backend
  */
 export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPlanResponse> {
-  console.log('📡 [API] Calling generateMenuPlan...')
-  console.log('   URL:', `${API_BASE_URL}/api/menu-plan`)
+  console.log('📡 [API] Calling generateMenuPlan (rag-backend-pkm_amli)...')
+  console.log('   URL:', `${API_BASE_URL}/api/generate-menu`)
   console.log('   Method: POST')
-  
+
+  // Map frontend request shape to backend MenuGenerationRequest
+  const payload = {
+    umur_bulan: request.user_profile.umur_bulan,
+    berat_badan: request.user_profile.berat_badan,
+    tinggi_badan: request.user_profile.tinggi_badan,
+    jenis_kelamin: request.user_profile.jenis_kelamin,
+    tempat_tinggal: request.user_profile.tempat_tinggal,
+    alergi: request.user_profile.alergi || [],
+    model_type: 'gemini',
+    model_name: 'string',
+  }
+
   try {
     const startTime = Date.now()
-    
-    console.log('📤 [API] Mengirim request...')
-    const response = await fetch(`${API_BASE_URL}/api/menu-plan`, {
+
+    console.log('📤 [API] Mengirim request ke backend RAG...')
+    const response = await fetch(`${API_BASE_URL}/api/generate-menu`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(request),
+      body: JSON.stringify(payload),
     })
 
     console.log(`📥 [API] Response status: ${response.status} ${response.statusText}`)
@@ -82,11 +85,12 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
 
     const data = await response.json()
     const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(2)
-    
+
     console.log(`✅ [API] Response berhasil diterima dalam ${elapsedTime} detik`)
     console.log('   Status:', data.status)
-    console.log('   Menu plans:', data.menu_plan?.length || 0, 'hari')
-    
+    console.log('   Data keys:', Object.keys(data.data || {}))
+
+    // Return raw backend response. Components can map to their UI model if needed.
     return data
   } catch (error) {
     console.error('❌ [API] Error generating menu plan:', error)
@@ -97,23 +101,23 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
 /**
  * Health check endpoint
  */
-export async function checkAPIHealth(): Promise<{ status: string; service: string; version: string }> {
-  console.log('🏥 [API] Checking backend health...')
-  
+export async function checkAPIHealth(): Promise<any> {
+  console.log('🏥 [API] Checking backend status (/api/status) ...')
+
   try {
-    const response = await fetch(`${API_BASE_URL}/api/health`)
-    
-    console.log(`📥 [API] Health check status: ${response.status}`)
-    
+    const response = await fetch(`${API_BASE_URL}/api/status`)
+
+    console.log(`📥 [API] Status endpoint returned: ${response.status}`)
+
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`)
     }
 
     const data = await response.json()
-    console.log('✅ [API] Backend is healthy:', data)
+    console.log('✅ [API] Backend status:', data)
     return data
   } catch (error) {
-    console.error('❌ [API] Backend health check failed:', error)
+    console.error('❌ [API] Backend status check failed:', error)
     throw error
   }
 }
