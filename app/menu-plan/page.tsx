@@ -998,7 +998,7 @@ export default function MenuPlanPage() {
   if (guestStep === 6) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
-        <div className="container mx-auto max-w-6xl">
+        <div className="container mx-auto px-4 max-w-6xl">
           <div className="flex gap-4 mb-6">
             <Button
               onClick={() => {
@@ -1172,7 +1172,7 @@ export default function MenuPlanPage() {
                 {menuResponse.data.daily_summary && (
                   <Card className="p-6 bg-gradient-to-r from-green-50 to-green-100 border-green-200">
                     <h3 className="text-xl font-bold text-green-900 mb-4">📊 Kebutuhan Gizi Harian</h3>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                       <div className="bg-white p-3 rounded-lg shadow">
                         <div className="text-sm text-green-700">Energi</div>
                         <div className="text-2xl font-bold text-green-900">
@@ -1241,10 +1241,12 @@ export default function MenuPlanPage() {
                           <div className="flex items-center space-x-3">
                             <span className="text-2xl">{mealSlot.icon}</span>
                             <div>
-                              <h3 className="text-lg font-bold text-gray-800">{mealSlot.label}</h3>
-                              <div className="flex items-center text-sm text-gray-600">
-                                <Clock className="w-4 h-4 mr-1" />
-                                {mealSlot.meal?.time || '-'}
+                              <div className="min-w-0">
+                                <h3 className="text-lg font-bold text-gray-800 truncate">{mealSlot.label}</h3>
+                                <div className="flex items-center text-sm text-gray-600 mt-1">
+                                  <Clock className="w-4 h-4 mr-1" />
+                                  {mealSlot.meal?.time || '-'}
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -1259,13 +1261,15 @@ export default function MenuPlanPage() {
 
                       <div className="p-6">
                         <div className="mb-4">
-                          <h4 className="text-xl font-bold text-eastern-blue-900 mb-2 flex items-center">
-                            <Utensils className="w-5 h-5 mr-2" />
-                            {mealSlot.meal?.menu_name || 'Menu'}
-                          </h4>
+                          <div className="flex items-center mb-2">
+                            <Utensils className="w-5 h-5 mr-2 flex-shrink-0" />
+                            <h4 className="text-xl font-bold text-eastern-blue-900 break-words">
+                              {mealSlot.meal?.menu_name || 'Menu'}
+                            </h4>
+                          </div>
                         </div>
 
-                        <div className="grid md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           {/* Bahan-bahan */}
                           <div>
                             <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
@@ -1274,9 +1278,9 @@ export default function MenuPlanPage() {
                             </h5>
                             <ul className="space-y-1">
                               {(mealSlot.meal?.ingredients || []).map((ingredient: string, i: number) => (
-                                <li key={i} className="text-sm text-eastern-blue-700 flex items-start">
-                                  <span className="w-2 h-2 bg-eastern-blue-400 rounded-full mt-2 mr-2 flex-shrink-0"></span>
-                                  {ingredient}
+                                <li key={i} className="text-sm text-eastern-blue-700 flex">
+                                  <span className="w-2 h-2 bg-eastern-blue-400 rounded-full mt-2 mr-2 flex-shrink-0 flex-self-start"></span>
+                                  <span className="break-words">{ingredient}</span>
                                 </li>
                               ))}
                             </ul>
@@ -1293,7 +1297,7 @@ export default function MenuPlanPage() {
                                 <Zap className="w-4 h-4 mr-2" />
                                 Kandungan Gizi:
                               </h5>
-                              <div className="grid grid-cols-2 gap-2 text-sm">
+                              <div className="grid grid-cols-2 gap-2 text-sm break-words">
                                 {mealSlot.meal.nutrition.energy_kcal && (
                                   <div className="bg-eastern-blue-50 p-2 rounded">
                                     <div className="font-medium text-eastern-blue-900">Kalori</div>
@@ -1327,9 +1331,9 @@ export default function MenuPlanPage() {
                         {mealSlot.meal?.instructions && Array.isArray(mealSlot.meal.instructions) && (
                           <div className="mt-4">
                             <h5 className="font-semibold text-eastern-blue-800 mb-2">Cara Pembuatan:</h5>
-                            <ol className="list-decimal list-inside text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg space-y-1">
+                            <ol className="list-decimal list-inside text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg space-y-1 break-words">
                               {mealSlot.meal.instructions.map((step: string, i: number) => (
-                                <li key={i}>{step}</li>
+                                <li key={i} className="break-words">{step}</li>
                               ))}
                             </ol>
                           </div>
@@ -1350,33 +1354,33 @@ export default function MenuPlanPage() {
             )}
 
             {/* Data summary */}
-            <div className="text-left bg-eastern-blue-50 p-4 rounded-lg mt-6">
+            <div className="text-left bg-eastern-blue-50 p-4 rounded-lg mt-6 break-words">
               <h4 className="font-semibold text-eastern-blue-900 mb-2">📊 Data yang digunakan:</h4>
               {user && selectedChild ? (
-                <div className="text-sm text-eastern-blue-700 space-y-1">
-                  <p><span className="font-medium">Nama:</span> {selectedChild.name}</p>
+                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
+                  <p className="break-words"><span className="font-medium">Nama:</span> {selectedChild.name}</p>
                   {selectedChild.gender && (
-                    <p><span className="font-medium">Jenis Kelamin:</span> {selectedChild.gender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
+                    <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {selectedChild.gender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
                   )}
                   {selectedChild.birth_date && (
-                    <p><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
+                    <p className="break-words"><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
                   )}
-                  {selectedChild.weight && <p><span className="font-medium">Berat:</span> {selectedChild.weight} kg</p>}
-                  {selectedChild.height && <p><span className="font-medium">Tinggi:</span> {selectedChild.height} cm</p>}
+                  {selectedChild.weight && <p className="break-words"><span className="font-medium">Berat:</span> {selectedChild.weight} kg</p>}
+                  {selectedChild.height && <p className="break-words"><span className="font-medium">Tinggi:</span> {selectedChild.height} cm</p>}
                   {selectedChild.allergies && selectedChild.allergies.length > 0 && (
-                    <p><span className="font-medium">Alergi:</span> {selectedChild.allergies.join(', ')}</p>
+                    <p className="break-words"><span className="font-medium">Alergi:</span> {selectedChild.allergies.join(', ')}</p>
                   )}
                 </div>
               ) : (
-                <div className="text-sm text-eastern-blue-700 space-y-1">
-                  <p><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
-                  <p><span className="font-medium">Anak:</span> {guestData.childName}</p>
-                  <p><span className="font-medium">Jenis Kelamin:</span> {guestData.childGender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
-                  <p><span className="font-medium">Usia:</span> {guestData.childAge} bulan</p>
-                  <p><span className="font-medium">Berat:</span> {guestData.childWeight} kg</p>
-                  <p><span className="font-medium">Tinggi:</span> {guestData.childHeight} cm</p>
-                  <p><span className="font-medium">Daerah:</span> {regionOptions.find(r => r.value === guestData.region)?.label}</p>
-                  <p><span className="font-medium">Alergi:</span> {guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</p>
+                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
+                  <p className="break-words"><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
+                  <p className="break-words"><span className="font-medium">Anak:</span> {guestData.childName}</p>
+                  <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {guestData.childGender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
+                  <p className="break-words"><span className="font-medium">Usia:</span> {guestData.childAge} bulan</p>
+                  <p className="break-words"><span className="font-medium">Berat:</span> {guestData.childWeight} kg</p>
+                  <p className="break-words"><span className="font-medium">Tinggi:</span> {guestData.childHeight} cm</p>
+                  <p className="break-words"><span className="font-medium">Daerah:</span> {regionOptions.find(r => r.value === guestData.region)?.label}</p>
+                  <p className="break-words"><span className="font-medium">Alergi:</span> {guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</p>
                 </div>
               )}
             </div>
