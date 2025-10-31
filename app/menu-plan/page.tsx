@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useRef, useCallback, memo } from "react"
+import { useEffect, useState, useRef, useCallback, memo, Suspense } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
@@ -18,6 +18,9 @@ import {
   type Meal as APIMeal
 } from '@/lib/api'
 
+// Force dynamic rendering
+export const dynamic = 'force-dynamic'
+
 interface GuestData {
   motherName: string
   childName: string
@@ -31,7 +34,28 @@ interface GuestData {
 
 // Using API response types from lib/api.ts
 
-export default function MenuPlanPage() {
+// Safe localStorage access for SSR
+const safeLocalStorage = {
+  getItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(key)
+    }
+    return null
+  },
+  setItem: (key: string, value: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, value)
+    }
+  },
+  removeItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(key)
+    }
+  }
+}
+
+// Component that uses useSearchParams - wrapped in Suspense
+function MenuPlanContent() {
   // States untuk logged in users
   const [children, setChildren] = useState<Child[]>([])
   const [selectedChild, setSelectedChild] = useState<Child | null>(null)
@@ -75,7 +99,7 @@ export default function MenuPlanPage() {
         childData,
         timestamp: Date.now()
       }
-      localStorage.setItem('gata_menu_cache', JSON.stringify(cacheData))
+      safeLocalStorage.setItem('gata_menu_cache', JSON.stringify(cacheData))
       console.log('💾 [MENU-PLAN] Menu saved to cache')
     } catch (error) {
       console.error('Error saving to cache:', error)
@@ -85,7 +109,7 @@ export default function MenuPlanPage() {
   // Load menu from localStorage
   const loadMenuFromCache = () => {
     try {
-      const cached = localStorage.getItem('gata_menu_cache')
+      const cached = safeLocalStorage.getItem('gata_menu_cache')
       if (!cached) return null
       
       const cacheData = JSON.parse(cached)
@@ -95,7 +119,7 @@ export default function MenuPlanPage() {
       const cacheMaxAge = 24 * 60 * 60 * 1000 // 24 hours
       
       if (cacheAge > cacheMaxAge) {
-        localStorage.removeItem('gata_menu_cache')
+        safeLocalStorage.removeItem('gata_menu_cache')
         return null
       }
       
@@ -999,28 +1023,36 @@ export default function MenuPlanPage() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
         <div className="container mx-auto px-4 max-w-6xl">
-          <div className="flex gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 mb-6">
             <Button
               onClick={() => {
                 if (user) {
                   setSelectedChild(null)
                   setMenuResponse(null)
                   setGuestStep(1)
-                  localStorage.removeItem('gata_menu_cache')
+                  safeLocalStorage.removeItem('gata_menu_cache')
                 } else {
                   setGuestStep(5)
                 }
               }}
               variant="outline"
-              className="border-eastern-blue-300 text-eastern-blue-700"
+              className="border-eastern-blue-300 text-eastern-blue-700 sm:mt-0 mt-2"
             >
               <ChevronLeft size={20} />
               {user ? 'Pilih Anak Lain' : 'Ubah Data'}
             </Button>
             
+            {user && selectedChild && (
+              <Link href="/dashboard">
+                <Button variant="outline" className="border-eastern-blue-300 text-eastern-blue-700 sm:mt-0 mt-2">
+                  Kelola Data Anak
+                </Button>
+              </Link>
+            )}
+            
             <Button
               onClick={() => {
-                localStorage.removeItem('gata_menu_cache')
+                safeLocalStorage.removeItem('gata_menu_cache')
                 setMenuResponse(null)
                 setApiError(null)
                 if (selectedChild && selectedChild.birth_date) {
@@ -1048,7 +1080,7 @@ export default function MenuPlanPage() {
                   })
                 }
               }}
-              className="bg-gradient-to-r from-green-500 to-green-600 text-white"
+              className="bg-gradient-to-r from-green-500 to-green-600 text-white sm:mt-0 mt-2"
             >
               🔄 Generate Menu Baru
             </Button>
@@ -1391,4 +1423,29 @@ export default function MenuPlanPage() {
   }
 
   return null
+}
+
+// Loading fallback component
+function LoadingFallback() {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="container mx-auto max-w-6xl">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600 mx-auto mb-4"></div>
+            <p className="text-eastern-blue-600">Memuat...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Main export wrapped in Suspense
+export default function MenuPlanPage() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <MenuPlanContent />
+    </Suspense>
+  )
 }

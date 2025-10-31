@@ -5,13 +5,36 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { sampleMenuRecommendation } from "@/lib/sample-menu-data"
 
+// Force dynamic rendering
+export const dynamic = 'force-dynamic'
+
+// Safe localStorage access
+const safeLocalStorage = {
+  getItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(key)
+    }
+    return null
+  },
+  setItem: (key: string, value: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, value)
+    }
+  },
+  removeItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(key)
+    }
+  }
+}
+
 export default function TestMenuPage() {
   const router = useRouter()
 
   const loadSampleData = () => {
     // Save sample data to localStorage
-    localStorage.setItem('currentMenuPlan', JSON.stringify(sampleMenuRecommendation))
-    localStorage.setItem('currentChildData', JSON.stringify({
+    safeLocalStorage.setItem('currentMenuPlan', JSON.stringify(sampleMenuRecommendation))
+    safeLocalStorage.setItem('currentChildData', JSON.stringify({
       childName: "Si Kecil",
       childAge: "6",
       childWeight: "7.5",

@@ -32,6 +32,29 @@ import { MenuPlanResponse, MealPlan } from "@/lib/api"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { NutritionChart } from "@/components/nutrition-chart"
 
+// Force dynamic rendering
+export const dynamic = 'force-dynamic'
+
+// Safe localStorage access
+const safeLocalStorage = {
+  getItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(key)
+    }
+    return null
+  },
+  setItem: (key: string, value: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, value)
+    }
+  },
+  removeItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(key)
+    }
+  }
+}
+
 // Type for new API response format
 interface DailyRecommendation {
   breakfast?: MealDetail
@@ -82,8 +105,8 @@ export default function PlannerPage() {
 
   const loadMenuData = () => {
     try {
-      const storedMenuPlan = localStorage.getItem('currentMenuPlan')
-      const storedChildData = localStorage.getItem('currentChildData')
+      const storedMenuPlan = safeLocalStorage.getItem('currentMenuPlan')
+      const storedChildData = safeLocalStorage.getItem('currentChildData')
       
       if (storedMenuPlan) {
         setMenuData(JSON.parse(storedMenuPlan))

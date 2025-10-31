@@ -13,6 +13,29 @@ import { createChild, updateChild, Child, getChildren } from "@/lib/supabase"
 import { MenuGenerationLoading } from "@/components/loading-spinner"
 import { generateMenuPlan, childToUserProfile, MenuPlanRequest, calculateAgeInMonths } from "@/lib/api"
 
+// Force dynamic rendering
+export const dynamic = 'force-dynamic'
+
+// Safe localStorage access
+const safeLocalStorage = {
+  getItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(key)
+    }
+    return null
+  },
+  setItem: (key: string, value: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, value)
+    }
+  },
+  removeItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(key)
+    }
+  }
+}
+
 export default function OnboardingPage() {
   return (
     <Suspense fallback={
@@ -204,8 +227,8 @@ function OnboardingContent() {
       const menuPlan = await generateMenuPlan(request)
       
       // Store menu plan in localStorage for now (you can save to database later)
-      localStorage.setItem('currentMenuPlan', JSON.stringify(menuPlan))
-      localStorage.setItem('currentChildData', JSON.stringify(formData))
+      safeLocalStorage.setItem('currentMenuPlan', JSON.stringify(menuPlan))
+      safeLocalStorage.setItem('currentChildData', JSON.stringify(formData))
 
       await new Promise(resolve => setTimeout(resolve, 500))
       
