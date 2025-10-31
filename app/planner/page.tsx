@@ -398,7 +398,7 @@ export default function PlannerPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-6xl">
           <div className="flex items-center justify-center h-64">
             <LoadingSpinner message="Memuat menu MPASI..." />
@@ -410,7 +410,7 @@ export default function PlannerPage() {
 
   if (!menuData) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-6xl">
           <div className="text-center py-12">
             <h1 className="text-3xl font-bold text-eastern-blue-900 mb-4">Menu MPASI Tidak Ditemukan</h1>
@@ -497,7 +497,7 @@ export default function PlannerPage() {
           )}
         </AnimatePresence>
 
-        <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
           <div className="container mx-auto max-w-6xl">
             <Link
               href="/"
@@ -609,7 +609,7 @@ export default function PlannerPage() {
 
   // Render old format (existing code)
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
       <div className="container mx-auto max-w-6xl">
         <Link
           href="/"

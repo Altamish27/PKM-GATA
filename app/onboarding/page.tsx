@@ -39,7 +39,7 @@ const safeLocalStorage = {
 export default function OnboardingPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-2xl">
           <div className="flex items-center justify-center h-64">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600"></div>
@@ -289,7 +289,7 @@ function OnboardingContent() {
         message={generationMessage}
       />
       
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-2xl">
           <Link
             href={isEditing ? "/dashboard" : "/"}

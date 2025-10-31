@@ -462,7 +462,7 @@ function MenuPlanContent() {
   
   if (isInitialLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-6xl">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
@@ -477,7 +477,7 @@ function MenuPlanContent() {
   
   if (isLoadingChildren) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-6xl">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
@@ -493,7 +493,7 @@ function MenuPlanContent() {
   // LOGGED IN USER - Show children list
   if (user && guestStep !== 6) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-6xl">
           <Link
             href="/"
@@ -508,17 +508,17 @@ function MenuPlanContent() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <div className="flex justify-between items-center mb-8">
-              <div>
-                <h1 className="text-4xl font-bold text-eastern-blue-900 mb-2">
+            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 mb-8">
+              <div className="flex-1">
+                <h1 className="text-3xl md:text-4xl font-bold text-eastern-blue-900 mb-2">
                   Rekomendasi Menu MPASI
                 </h1>
-                <p className="text-eastern-blue-700 text-lg">
+                <p className="text-eastern-blue-700 text-base md:text-lg">
                   Pilih anak untuk mendapatkan rekomendasi menu yang tepat
                 </p>
               </div>
-              <Link href="/dashboard">
-                <Button className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white">
+              <Link href="/dashboard" className="w-full lg:w-auto flex justify-center">
+                <Button className="w-full lg:w-auto bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white hover:from-eastern-blue-600 hover:to-eastern-blue-700">
                   <Plus className="w-4 h-4 mr-2" />
                   Kelola Data Anak
                 </Button>
@@ -642,7 +642,7 @@ function MenuPlanContent() {
   // GUEST USER - Step-by-step form
   if (!user && guestStep < 6) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-2xl">
           <Link
             href="/"
@@ -1021,9 +1021,9 @@ function MenuPlanContent() {
   // RESULTS PAGE - Show recommendations (step 6)
   if (guestStep === 6) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 mb-6">
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
+        <div className="container mx-auto max-w-6xl">
+          <div className="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4 mb-8 px-4">
             <Button
               onClick={() => {
                 if (user) {
@@ -1036,15 +1036,15 @@ function MenuPlanContent() {
                 }
               }}
               variant="outline"
-              className="border-eastern-blue-300 text-eastern-blue-700 sm:mt-0 mt-2"
+              className="w-full sm:w-auto border-eastern-blue-300 text-eastern-blue-700 hover:bg-eastern-blue-50"
             >
-              <ChevronLeft size={20} />
+              <ChevronLeft size={20} className="mr-2" />
               {user ? 'Pilih Anak Lain' : 'Ubah Data'}
             </Button>
             
             {user && selectedChild && (
-              <Link href="/dashboard">
-                <Button variant="outline" className="border-eastern-blue-300 text-eastern-blue-700 sm:mt-0 mt-2">
+              <Link href="/dashboard" className="w-full sm:w-auto">
+                <Button variant="outline" className="w-full sm:w-auto border-eastern-blue-300 text-eastern-blue-700 hover:bg-eastern-blue-50">
                   Kelola Data Anak
                 </Button>
               </Link>
@@ -1080,7 +1080,7 @@ function MenuPlanContent() {
                   })
                 }
               }}
-              className="bg-gradient-to-r from-green-500 to-green-600 text-white sm:mt-0 mt-2"
+              className="w-full sm:w-auto bg-gradient-to-r from-green-500 to-green-600 text-white hover:from-green-600 hover:to-green-700"
             >
               🔄 Generate Menu Baru
             </Button>
@@ -1428,7 +1428,7 @@ function MenuPlanContent() {
 // Loading fallback component
 function LoadingFallback() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
       <div className="container mx-auto max-w-6xl">
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">

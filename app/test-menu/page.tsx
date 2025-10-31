@@ -47,7 +47,7 @@ export default function TestMenuPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
       <div className="container mx-auto max-w-4xl">
         <div className="bg-white rounded-3xl shadow-xl p-12 border border-eastern-blue-100 text-center">
           <h1 className="text-4xl font-bold text-eastern-blue-900 mb-6">
