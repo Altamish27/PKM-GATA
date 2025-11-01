@@ -25,7 +25,7 @@ export default function DashboardPage() {
     weight: '',
     height: '',
     allergies: '',
-    region: 'Jakarta'
+    region: 'Pesisir'
   })
   
   const { user, loading: authLoading, signOut } = useAuth()
@@ -104,7 +104,7 @@ export default function DashboardPage() {
         weight: formData.weight ? parseFloat(formData.weight) : null,
         height: formData.height ? parseInt(formData.height) : null,
         allergies: formData.allergies ? formData.allergies.split(',').map(a => a.trim()).filter(a => a.length > 0) : [],
-        region: formData.region || 'Jakarta',
+        region: formData.region || 'Pesisir',
         age: parseInt(formData.age)
       }
 
@@ -146,7 +146,7 @@ export default function DashboardPage() {
           weight: '',
           height: '',
           allergies: '',
-          region: 'Jakarta'
+          region: 'Pesisir'
         });
         setEditingChildId(null);
         setShowAddForm(false);
@@ -316,46 +316,41 @@ export default function DashboardPage() {
 
                   <div>
                     <label className="block text-eastern-blue-900 font-semibold mb-2">
-                      Daerah/Wilayah
+                      Tipe Daerah Tempat Tinggal
                     </label>
-                    <select
-                      name="region"
-                      value={formData.region}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 border border-eastern-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-eastern-blue-500"
-                    >
-                      <option value="DKI Jakarta">DKI Jakarta</option>
-                      <option value="Jawa Barat">Jawa Barat</option>
-                      <option value="Jawa Tengah">Jawa Tengah</option>
-                      <option value="Jawa Timur">Jawa Timur</option>
-                      <option value="Yogyakarta">Yogyakarta</option>
-                      <option value="Banten">Banten</option>
-                      <option value="Bali">Bali</option>
-                      <option value="Sumatera Utara">Sumatera Utara</option>
-                      <option value="Sumatera Barat">Sumatera Barat</option>
-                      <option value="Riau">Riau</option>
-                      <option value="Kalimantan Timur">Kalimantan Timur</option>
-                      <option value="Sulawesi Selatan">Sulawesi Selatan</option>
-                      <option value="Aceh">Aceh</option>
-                      <option value="Sumatera Selatan">Sumatera Selatan</option>
-                      <option value="Bengkulu">Bengkulu</option>
-                      <option value="Lampung">Lampung</option>
-                      <option value="Kalimantan Barat">Kalimantan Barat</option>
-                      <option value="Kalimantan Tengah">Kalimantan Tengah</option>
-                      <option value="Kalimantan Selatan">Kalimantan Selatan</option>
-                      <option value="Kalimantan Utara">Kalimantan Utara</option>
-                      <option value="Sulawesi Utara">Sulawesi Utara</option>
-                      <option value="Sulawesi Tengah">Sulawesi Tengah</option>
-                      <option value="Sulawesi Tenggara">Sulawesi Tenggara</option>
-                      <option value="Gorontalo">Gorontalo</option>
-                      <option value="Sulawesi Barat">Sulawesi Barat</option>
-                      <option value="Nusa Tenggara Barat">Nusa Tenggara Barat</option>
-                      <option value="Nusa Tenggara Timur">Nusa Tenggara Timur</option>
-                      <option value="Maluku">Maluku</option>
-                      <option value="Maluku Utara">Maluku Utara</option>
-                      <option value="Papua">Papua</option>
-                      <option value="Papua Barat">Papua Barat</option>
-                    </select>
+                    <div className="space-y-3">
+                      <label className="flex items-center p-3 border-2 border-eastern-blue-200 rounded-lg cursor-pointer hover:bg-eastern-blue-50 transition-all">
+                        <input
+                          type="radio"
+                          name="region"
+                          value="Pesisir"
+                          checked={formData.region === 'Pesisir'}
+                          onChange={handleChange}
+                          className="w-4 h-4 text-eastern-blue-600 cursor-pointer"
+                        />
+                        <span className="ml-3 text-lg">🌊</span>
+                        <div className="ml-2">
+                          <span className="font-semibold text-eastern-blue-900">Pesisir</span>
+                          <span className="text-sm text-eastern-blue-600 ml-2">- Daerah dekat laut/pantai</span>
+                        </div>
+                      </label>
+                      <label className="flex items-center p-3 border-2 border-eastern-blue-200 rounded-lg cursor-pointer hover:bg-eastern-blue-50 transition-all">
+                        <input
+                          type="radio"
+                          name="region"
+                          value="Pegunungan"
+                          checked={formData.region === 'Pegunungan'}
+                          onChange={handleChange}
+                          className="w-4 h-4 text-eastern-blue-600 cursor-pointer"
+                        />
+                        <span className="ml-3 text-lg">⛰️</span>
+                        <div className="ml-2">
+                          <span className="font-semibold text-eastern-blue-900">Pegunungan</span>
+                          <span className="text-sm text-eastern-blue-600 ml-2">- Daerah dataran tinggi</span>
+                        </div>
+                      </label>
+                    </div>
+                    <p className="text-xs text-eastern-blue-600 mt-2">Pilih salah satu tipe daerah untuk rekomendasi bahan makanan yang sesuai</p>
                   </div>
                 </div>
                 
@@ -466,7 +461,7 @@ export default function DashboardPage() {
                         weight: '',
                         height: '',
                         allergies: '',
-                        region: 'Jakarta'
+                        region: 'Pesisir'
                       });
                     }}
                     variant="outline"
@@ -520,7 +515,7 @@ export default function DashboardPage() {
                             weight: child.weight?.toString() || '',
                             height: child.height?.toString() || '',
                             allergies: child.allergies?.join(', ') || '',
-                            region: child.region || 'Jakarta'
+                            region: child.region || 'Pesisir'
                           });
                           setEditingChildId(child.id);
                           setShowAddForm(true);
