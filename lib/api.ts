@@ -86,39 +86,7 @@ export interface RagnyAPIResponse {
 // We'll accept any and consumers can adapt as needed.
 export type MenuPlanResponse = RagnyAPIResponse | any
 
-/**
- * Helper: Retry fetch with exponential backoff
- */
-async function fetchWithRetry(
-  url: string, 
-  options: RequestInit, 
-  maxRetries: number = 3,
-  baseDelay: number = 3000
-): Promise<Response> {
-  for (let i = 0; i <= maxRetries; i++) {
-    try {
-      const response = await fetch(url, options)
-      
-      // If 503, 504, or 502 and not last retry, wait and retry (Azure cold start)
-      if ((response.status === 503 || response.status === 504 || response.status === 502) && i < maxRetries) {
-        const delay = baseDelay * Math.pow(2, i)
-        console.log(`⏳ [API] Backend Azure cold start detected (${response.status}). Retrying after ${delay}ms (attempt ${i + 1}/${maxRetries})...`)
-        await new Promise(resolve => setTimeout(resolve, delay))
-        continue
-      }
-      
-      return response
-    } catch (error) {
-      if (i === maxRetries) throw error
-      
-      const delay = baseDelay * Math.pow(2, i)
-      console.log(`⏳ [API] Network error, retrying after ${delay}ms...`)
-      await new Promise(resolve => setTimeout(resolve, delay))
-    }
-  }
-  
-  throw new Error('Max retries reached')
-}
+// Retry logic dihapus - request hanya sekali untuk menghindari spam
 
 /**
  * Generate menu plan MPASI dari Ragny's RAG backend (via Next.js API route)
@@ -147,8 +115,8 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
     console.log('📤 [API] Mengirim request ke Next.js API route...')
     console.log('   Payload:', JSON.stringify(payload, null, 2))
     
-    // Call Next.js API route with retry logic for 503 errors
-    const response = await fetchWithRetry(`${API_BASE_URL}/generate-menu`, {
+    // Call Next.js API route - HANYA SEKALI, TIDAK ADA RETRY
+    const response = await fetch(`${API_BASE_URL}/generate-menu`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -168,18 +136,18 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
       
       // Clean up Azure error HTML if present
       if (typeof errorMessage === 'string' && errorMessage.includes('<div')) {
-        errorMessage = 'Backend API sedang tidak tersedia. Silakan coba beberapa saat lagi.'
+        errorMessage = 'Backend API sedang tidak tersedia. Mohon tunggu beberapa saat.'
       }
       
-      // Add specific messages for common status codes
+      // Simplified error messages without encouraging retry
       if (response.status === 503) {
-        errorMessage = 'Layanan backend sedang tidak tersedia (503). Azure sedang cold start. Silakan tunggu 30 detik dan coba lagi.'
+        errorMessage = 'Layanan backend sedang tidak tersedia (503). Backend Azure sedang starting up.'
       } else if (response.status === 504) {
-        errorMessage = 'Request timeout (504). Backend Azure membutuhkan waktu untuk warm up. Silakan coba lagi - biasanya berhasil di percobaan kedua.'
+        errorMessage = 'Request membutuhkan waktu terlalu lama (504). Backend Azure sedang proses data.'
       } else if (response.status === 502) {
-        errorMessage = 'Gateway error (502). Backend Azure sedang starting up. Tunggu 30 detik dan coba lagi.'
+        errorMessage = 'Gateway error (502). Backend Azure sedang memulai.'
       } else if (response.status >= 500) {
-        errorMessage = `Server error (${response.status}). Backend sedang warm up. Coba lagi dalam beberapa detik.`
+        errorMessage = `Server error (${response.status}). Backend sedang memproses request.`
       }
       
       throw new Error(errorMessage)

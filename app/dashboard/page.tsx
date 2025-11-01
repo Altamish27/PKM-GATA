@@ -579,7 +579,7 @@ export default function DashboardPage() {
                   </div>
                   
                   <div className="mt-4 pt-4 border-t border-eastern-blue-100">
-                    <Link href={`/menu-plan?childId=${child.id}`}>
+                    <Link href={`/mpasi/${child.id}`}>
                       <Button 
                         size="sm"
                         className="w-full bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 hover:opacity-90 text-white"

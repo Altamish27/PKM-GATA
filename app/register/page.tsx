@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
@@ -10,8 +10,29 @@ import { Card } from '@/components/ui/card'
 import { useAuth } from '@/hooks/use-auth'
 import { ProtectedRoute } from '@/components/protected-route'
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight } from 'lucide-react'
+import { createChild, saveMenuHistory } from '@/lib/supabase'
 
-export default function RegisterPage() {
+// Safe localStorage helper
+const safeLocalStorage = {
+  getItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(key)
+    }
+    return null
+  },
+  setItem: (key: string, value: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, value)
+    }
+  },
+  removeItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(key)
+    }
+  }
+}
+
+function RegisterPageContent() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -22,9 +43,27 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [pendingSaveInfo, setPendingSaveInfo] = useState<string>('')
   
-  const { signUp } = useAuth()
+  const { signUp, user } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
+
+  // Check if there's pending menu save
+  useEffect(() => {
+    const hasPendingSave = searchParams.get('pendingSave') === 'true'
+    if (hasPendingSave) {
+      const pending = safeLocalStorage.getItem('gata_pending_menu_save')
+      if (pending) {
+        try {
+          const data = JSON.parse(pending)
+          setPendingSaveInfo(`Menu MPASI untuk ${data.childData.name} akan otomatis tersimpan setelah registrasi`)
+        } catch (error) {
+          console.error('Error parsing pending save:', error)
+        }
+      }
+    }
+  }, [searchParams])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData(prev => ({
@@ -51,10 +90,20 @@ export default function RegisterPage() {
       return
     }
 
-    const { error } = await signUp(formData.email, formData.password, formData.name)
+    const { error: signUpError } = await signUp(formData.email, formData.password, formData.name)
     
-    if (error) {
+    if (signUpError) {
       setError('Terjadi kesalahan saat mendaftar. Coba lagi.')
+      setLoading(false)
+      return
+    }
+
+    // Check if there's pending menu save
+    const pendingSave = safeLocalStorage.getItem('gata_pending_menu_save')
+    if (pendingSave) {
+      console.log('📝 [REGISTER] Pending menu save detected, will be processed after login')
+      // Keep pending save in localStorage, will be processed after login
+      router.push('/login?pendingSave=true')
     } else {
       router.push('/login')
     }
@@ -90,6 +139,16 @@ export default function RegisterPage() {
 
             {/* Form */}
             <div className="p-8">
+              {pendingSaveInfo && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg mb-6"
+                >
+                  <p className="text-sm font-medium">💾 {pendingSaveInfo}</p>
+                </motion.div>
+              )}
+
               {error && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
@@ -245,5 +304,20 @@ export default function RegisterPage() {
       </div>
     </main>
     </ProtectedRoute>
+  )
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={
+      <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-eastern-blue-50 via-white to-eastern-blue-100 pt-20 pb-10">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eastern-blue-600 mx-auto mb-4"></div>
+          <p className="text-eastern-blue-600">Memuat...</p>
+        </div>
+      </main>
+    }>
+      <RegisterPageContent />
+    </Suspense>
   )
 }

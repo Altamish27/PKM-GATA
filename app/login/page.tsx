@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
@@ -10,16 +10,108 @@ import { Card } from '@/components/ui/card'
 import { useAuth } from '@/hooks/use-auth'
 import { ProtectedRoute } from '@/components/protected-route'
 import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react'
+import { createChild, saveMenuHistory } from '@/lib/supabase'
 
-export default function LoginPage() {
+// Safe localStorage helper
+const safeLocalStorage = {
+  getItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(key)
+    }
+    return null
+  },
+  removeItem: (key: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(key)
+    }
+  }
+}
+
+function LoginPageContent() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [pendingSaveInfo, setPendingSaveInfo] = useState<string>('')
   
-  const { signIn } = useAuth()
+  const { signIn, user } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
+
+  // Check if there's pending menu save
+  useEffect(() => {
+    const hasPendingSave = searchParams.get('pendingSave') === 'true'
+    if (hasPendingSave) {
+      const pending = safeLocalStorage.getItem('gata_pending_menu_save')
+      if (pending) {
+        try {
+          const data = JSON.parse(pending)
+          setPendingSaveInfo(`Menu MPASI untuk ${data.childData.name} akan otomatis tersimpan setelah login`)
+        } catch (error) {
+          console.error('Error parsing pending save:', error)
+        }
+      }
+    }
+  }, [searchParams])
+
+  // Process pending save after successful login
+  useEffect(() => {
+    const processPendingSave = async () => {
+      if (!user) return
+
+      const pendingSave = safeLocalStorage.getItem('gata_pending_menu_save')
+      if (!pendingSave) return
+
+      try {
+        console.log('📝 [LOGIN] Processing pending menu save...')
+        const data = JSON.parse(pendingSave)
+
+        // Create child first
+        const childResult = await createChild({
+          profile_id: user.id,
+          name: data.childData.name,
+          age: data.childData.age,
+          weight: data.childData.weight,
+          height: data.childData.height,
+          gender: data.childData.gender,
+          allergies: data.childData.allergies,
+          region: data.childData.region
+        })
+
+        if (childResult.error) {
+          console.error('❌ [LOGIN] Error creating child:', childResult.error)
+          return
+        }
+
+        console.log('✅ [LOGIN] Child created:', childResult.data?.id)
+
+        // Save menu history
+        if (childResult.data) {
+          const menuResult = await saveMenuHistory(
+            user.id,
+            childResult.data.id,
+            data.menuResponse,
+            data.childData
+          )
+
+          if (menuResult.error) {
+            console.error('❌ [LOGIN] Error saving menu:', menuResult.error)
+          } else {
+            console.log('✅ [LOGIN] Menu saved successfully:', menuResult.data?.id)
+            // Clear pending save
+            safeLocalStorage.removeItem('gata_pending_menu_save')
+            // Redirect to menu plan
+            router.push(`/menu-plan?childId=${childResult.data.id}`)
+          }
+        }
+      } catch (error) {
+        console.error('❌ [LOGIN] Error processing pending save:', error)
+      }
+    }
+
+    processPendingSave()
+  }, [user, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -30,8 +122,14 @@ export default function LoginPage() {
     
     if (error) {
       setError('Email atau password salah')
+      setLoading(false)
     } else {
-      router.push('/dashboard')
+      // Don't redirect yet if there's pending save - useEffect will handle it
+      const hasPendingSave = safeLocalStorage.getItem('gata_pending_menu_save')
+      if (!hasPendingSave) {
+        router.push('/dashboard')
+      }
+      // If has pending save, useEffect will process it and redirect
     }
     
     setLoading(false)
@@ -65,6 +163,16 @@ export default function LoginPage() {
 
               {/* Form */}
               <div className="p-8">
+                {pendingSaveInfo && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg mb-6"
+                  >
+                    ℹ️ {pendingSaveInfo}
+                  </motion.div>
+                )}
+
                 {error && (
                   <motion.div
                     initial={{ opacity: 0, y: -10 }}
@@ -165,5 +273,14 @@ export default function LoginPage() {
         </div>
       </main>
     </ProtectedRoute>
+  )
+}
+
+// Wrap in Suspense for useSearchParams
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+      <LoginPageContent />
+    </Suspense>
   )
 }
