@@ -13,9 +13,9 @@ export async function POST(request: NextRequest) {
     console.log('   URL:', `${RAGNY_API_URL}/api/generate-menu`)
     console.log('   Payload:', JSON.stringify(body, null, 2))
 
-    // Add timeout to prevent hanging requests
+    // Add timeout to prevent hanging requests - increased to 120 seconds for AI generation
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 55000) // 55 seconds
+    const timeoutId = setTimeout(() => controller.abort(), 120000) // 120 seconds (2 minutes)
 
     try {
       const response = await fetch(`${RAGNY_API_URL}/api/generate-menu`, {
@@ -61,11 +61,11 @@ export async function POST(request: NextRequest) {
       
       // Handle timeout
       if (fetchError instanceof Error && fetchError.name === 'AbortError') {
-        console.error('❌ [PROXY] Request timeout after 55 seconds')
+        console.error('❌ [PROXY] Request timeout after 120 seconds')
         return NextResponse.json(
           { 
             error: 'Request timeout',
-            detail: 'Backend took too long to respond. Please try again.'
+            detail: 'Pembuatan menu membutuhkan waktu lebih lama dari biasanya. Backend Azure sedang cold start. Silakan coba lagi dalam beberapa detik.'
           },
           { status: 504 }
         )

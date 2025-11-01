@@ -92,17 +92,17 @@ export type MenuPlanResponse = RagnyAPIResponse | any
 async function fetchWithRetry(
   url: string, 
   options: RequestInit, 
-  maxRetries: number = 2,
-  baseDelay: number = 2000
+  maxRetries: number = 3,
+  baseDelay: number = 3000
 ): Promise<Response> {
   for (let i = 0; i <= maxRetries; i++) {
     try {
       const response = await fetch(url, options)
       
-      // If 503 and not last retry, wait and retry
-      if (response.status === 503 && i < maxRetries) {
+      // If 503, 504, or 502 and not last retry, wait and retry (Azure cold start)
+      if ((response.status === 503 || response.status === 504 || response.status === 502) && i < maxRetries) {
         const delay = baseDelay * Math.pow(2, i)
-        console.log(`⏳ [API] Retrying after ${delay}ms (attempt ${i + 1}/${maxRetries})...`)
+        console.log(`⏳ [API] Backend Azure cold start detected (${response.status}). Retrying after ${delay}ms (attempt ${i + 1}/${maxRetries})...`)
         await new Promise(resolve => setTimeout(resolve, delay))
         continue
       }
@@ -173,11 +173,13 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
       
       // Add specific messages for common status codes
       if (response.status === 503) {
-        errorMessage = 'Layanan backend sedang tidak tersedia (503). Silakan tunggu beberapa menit dan coba lagi.'
+        errorMessage = 'Layanan backend sedang tidak tersedia (503). Azure sedang cold start. Silakan tunggu 30 detik dan coba lagi.'
+      } else if (response.status === 504) {
+        errorMessage = 'Request timeout (504). Backend Azure membutuhkan waktu untuk warm up. Silakan coba lagi - biasanya berhasil di percobaan kedua.'
       } else if (response.status === 502) {
-        errorMessage = 'Gateway error (502). Backend sedang restart, mohon tunggu sebentar.'
+        errorMessage = 'Gateway error (502). Backend Azure sedang starting up. Tunggu 30 detik dan coba lagi.'
       } else if (response.status >= 500) {
-        errorMessage = `Server error (${response.status}). Silakan coba lagi nanti.`
+        errorMessage = `Server error (${response.status}). Backend sedang warm up. Coba lagi dalam beberapa detik.`
       }
       
       throw new Error(errorMessage)

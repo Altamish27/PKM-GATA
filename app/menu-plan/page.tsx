@@ -667,12 +667,24 @@ function MenuPlanContent() {
 
             {/* Error state */}
             {apiError && !generatingMenu && (
-              <Card className="p-6 bg-red-50 border-red-200">
-                <div className="flex items-center gap-3 text-red-800">
-                  <AlertCircle className="w-6 h-6" />
-                  <div>
-                    <h3 className="font-bold mb-1">Terjadi Kesalahan</h3>
-                    <p className="text-sm">{apiError}</p>
+              <Card className="p-6 bg-orange-50 border-orange-300">
+                <div className="flex items-start gap-3 text-orange-900">
+                  <AlertCircle className="w-6 h-6 flex-shrink-0 mt-1" />
+                  <div className="flex-1">
+                    <h3 className="font-bold mb-2 text-lg">⏳ Backend Sedang Warming Up</h3>
+                    <p className="text-sm mb-3">{apiError}</p>
+                    
+                    {/* Helpful tips */}
+                    {(apiError.includes('504') || apiError.includes('timeout') || apiError.includes('cold start')) && (
+                      <div className="bg-white bg-opacity-50 p-3 rounded-lg mb-3 text-sm">
+                        <p className="font-semibold mb-2">💡 Tips:</p>
+                        <ul className="list-disc list-inside space-y-1 text-orange-800">
+                          <li>Backend Azure membutuhkan waktu untuk "bangun" (cold start)</li>
+                          <li>Percobaan kedua biasanya lebih cepat dan berhasil</li>
+                          <li>Tunggu 10-30 detik sebelum mencoba lagi</li>
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <Button 
@@ -710,17 +722,20 @@ function MenuPlanContent() {
                     }
                   }}
                   disabled={generatingMenu}
-                  className="mt-4 bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                  className="mt-4 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 font-semibold"
                 >
                   {generatingMenu ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-2 animate-spin inline" />
-                      Mencoba...
+                      Mencoba ulang...
                     </>
                   ) : (
-                    'Coba Lagi'
+                    <>🔄 Coba Lagi Sekarang</>
                   )}
                 </Button>
+                <p className="text-xs text-orange-700 mt-2">
+                  Sistem akan otomatis mencoba beberapa kali jika masih ada masalah
+                </p>
               </Card>
             )}
 
