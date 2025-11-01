@@ -262,68 +262,8 @@ function MenuPlanContent() {
   // Options for form
   const allergyOptions = ["Telur", "Kacang", "Susu", "Kedelai", "Gandum", "Ikan", "Udang", "Kacang Pohon"]
   const regionOptions = [
-    // Sumatra
-    { value: "Aceh", label: "Aceh" },
-    { value: "Sumatera Utara", label: "Sumatera Utara" },
-    { value: "Sumatera Barat", label: "Sumatera Barat" },
-    { value: "Riau", label: "Riau" },
-    { value: "Kepulauan Riau", label: "Kepulauan Riau" },
-    { value: "Jambi", label: "Jambi" },
-    { value: "Sumatera Selatan", label: "Sumatera Selatan" },
-    { value: "Bangka Belitung", label: "Bangka Belitung" },
-    { value: "Bengkulu", label: "Bengkulu" },
-    { value: "Lampung", label: "Lampung" },
-    
-    // Jawa
-    { value: "DKI Jakarta", label: "DKI Jakarta" },
-    { value: "Jawa Barat", label: "Jawa Barat" },
-    { value: "Jawa Tengah", label: "Jawa Tengah" },
-    { value: "Jawa Timur", label: "Jawa Timur" },
-    { value: "Banten", label: "Banten" },
-    { value: "Yogyakarta", label: "Yogyakarta" },
-    
-    // Kalimantan
-    { value: "Kalimantan Barat", label: "Kalimantan Barat" },
-    { value: "Kalimantan Tengah", label: "Kalimantan Tengah" },
-    { value: "Kalimantan Selatan", label: "Kalimantan Selatan" },
-    { value: "Kalimantan Timur", label: "Kalimantan Timur" },
-    { value: "Kalimantan Utara", label: "Kalimantan Utara" },
-    
-    // Sulawesi
-    { value: "Sulawesi Utara", label: "Sulawesi Utara" },
-    { value: "Sulawesi Tengah", label: "Sulawesi Tengah" },
-    { value: "Sulawesi Selatan", label: "Sulawesi Selatan" },
-    { value: "Sulawesi Tenggara", label: "Sulawesi Tenggara" },
-    { value: "Gorontalo", label: "Gorontalo" },
-    { value: "Sulawesi Barat", label: "Sulawesi Barat" },
-    
-    // Bali dan Nusa Tenggara
-    { value: "Bali", label: "Bali" },
-    { value: "Nusa Tenggara Barat", label: "Nusa Tenggara Barat" },
-    { value: "Nusa Tenggara Timur", label: "Nusa Tenggara Timur" },
-    
-    // Maluku dan Papua
-    { value: "Maluku", label: "Maluku" },
-    { value: "Maluku Utara", label: "Maluku Utara" },
-    { value: "Papua", label: "Papua" },
-    { value: "Papua Barat", label: "Papua Barat" },
-    { value: "Papua Tengah", label: "Papua Tengah" },
-    { value: "Papua Pegunungan", label: "Papua Pegunungan" },
-    { value: "Papua Selatan", label: "Papua Selatan" },
-    
-    // Additional major cities
-    { value: "Medan", label: "Medan" },
-    { value: "Palembang", label: "Palembang" },
-    { value: "Padang", label: "Padang" },
-    { value: "Bandar Lampung", label: "Bandar Lampung" },
-    { value: "Bandung", label: "Bandung" },
-    { value: "Semarang", label: "Semarang" },
-    { value: "Surabaya", label: "Surabaya" },
-    { value: "Malang", label: "Malang" },
-    { value: "Denpasar", label: "Denpasar" },
-    { value: "Makassar", label: "Makassar" },
-    { value: "Manado", label: "Manado" },
-    { value: "Kupang", label: "Kupang" }
+    { value: "Pesisir", label: "Pesisir", icon: "🌊", description: "Daerah dekat laut/pantai" },
+    { value: "Pegunungan", label: "Pegunungan", icon: "⛰️", description: "Daerah dataran tinggi" }
   ]
 
   // Initialize from cache on mount - runs ONCE
@@ -331,34 +271,44 @@ function MenuPlanContent() {
     if (cacheInitializedRef.current) return
     
     console.log('[MENU-PLAN] Initializing from cache...')
-    const cached = loadMenuFromCache()
-    if (cached) {
-      console.log('[MENU-PLAN] Cache found, restoring...')
-      setMenuResponse(cached.menuResponse)
-      // Restore guest step if showing results
-      if (cached.menuResponse && cached.childData) {
-        setGuestStep(6)
-        // Restore guest data if it exists
-        if (cached.childData.motherName) {
-          setGuestData(prev => ({
-            ...prev,
-            motherName: cached.childData.motherName || '',
-            childName: cached.childData.childName || '',
-            childAge: cached.childData.age?.toString() || '',
-            childGender: cached.childData.gender || '',
-            childWeight: cached.childData.weight?.toString() || '',
-            childHeight: cached.childData.height?.toString() || '',
-            allergies: cached.childData.allergies || [],
-            region: cached.childData.region || ''
-          }))
+    
+    // Check if user is coming from dashboard with childId
+    const childId = searchParams.get('childId')
+    
+    // Only load cache if user is not logged in or no childId in URL
+    // This prevents cache from blocking auto-generation for logged-in users
+    if (!childId || !user) {
+      const cached = loadMenuFromCache()
+      if (cached) {
+        console.log('[MENU-PLAN] Cache found, restoring...')
+        setMenuResponse(cached.menuResponse)
+        // Restore guest step if showing results
+        if (cached.menuResponse && cached.childData) {
+          setGuestStep(6)
+          // Restore guest data if it exists
+          if (cached.childData.motherName) {
+            setGuestData(prev => ({
+              ...prev,
+              motherName: cached.childData.motherName || '',
+              childName: cached.childData.childName || '',
+              childAge: cached.childData.age?.toString() || '',
+              childGender: cached.childData.gender || '',
+              childWeight: cached.childData.weight?.toString() || '',
+              childHeight: cached.childData.height?.toString() || '',
+              allergies: cached.childData.allergies || [],
+              region: cached.childData.region || ''
+            }))
+          }
         }
+      } else {
+        console.log('[MENU-PLAN] No cache found')
       }
     } else {
-      console.log('[MENU-PLAN] No cache found')
+      console.log('[MENU-PLAN] Skipping cache load - user has childId in URL')
     }
     
     cacheInitializedRef.current = true
-  }, [])
+  }, [searchParams, user])
 
   // Load children when auth completes - runs ONCE per auth state
   useEffect(() => {
@@ -386,11 +336,19 @@ function MenuPlanContent() {
             
             // Check if there's a childId in URL parameters and auto-select that child
             const childId = searchParams.get('childId')
-            if (childId) {
-              const child = data?.find(c => c.id === childId)
+            if (childId && data) {
+              const child = data.find(c => c.id === childId)
               if (child) {
                 console.log('[MENU-PLAN] Auto-selecting child from URL:', child.name)
-                handleChildSelect(child)
+                // Clear cache to ensure fresh generation
+                safeLocalStorage.removeItem('gata_menu_cache')
+                console.log('[MENU-PLAN] Cache cleared for fresh generation')
+                // Call handleChildSelect asynchronously to trigger menu generation
+                setTimeout(() => {
+                  if (isMountedRef.current) {
+                    handleChildSelect(child)
+                  }
+                }, 100)
               }
             }
           }
@@ -412,7 +370,7 @@ function MenuPlanContent() {
     return () => {
       isMountedRef.current = false;
     };
-  }, [user, authLoading]) // Only re-run when user or authLoading changes
+  }, [user, authLoading, searchParams]) // Add searchParams to dependencies
 
   const calculateAge = (birthDate: string) => {
     const today = new Date()
@@ -446,32 +404,55 @@ function MenuPlanContent() {
   }
 
   const handleChildSelect = async (child: Child) => {
+    console.log('[MENU-PLAN] handleChildSelect called for:', child.name)
     setSelectedChild(child)
     
     // Generate menu from API
-    if (!child.birth_date) {
-      setApiError('Data tanggal lahir tidak lengkap')
+    if (!child.age) {
+      console.error('[MENU-PLAN] Data usia tidak lengkap')
+      setApiError('Data usia anak tidak lengkap. Mohon lengkapi data di Dashboard.')
       return
     }
     
-    const ageInMonths = calculateAgeInMonths(child.birth_date)
+    // Set loading state immediately
+    console.log('[MENU-PLAN] Setting loading state...')
+    setGeneratingMenu(true)
+    setGenerationProgress(0)
+    setGenerationMessage("Mempersiapkan...")
+    setApiError(null)
+    
+    // Small delay to ensure UI updates
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+    const ageInMonths = child.age // Use age directly from database
+    console.log('[MENU-PLAN] Child age from DB:', ageInMonths, 'months')
+    
     const childData = {
       age: ageInMonths,
       weight: child.weight || 8,
       height: child.height || 70,
       allergies: child.allergies || [],
       gender: child.gender || 'laki-laki',
-      region: 'Jakarta', // Could be added to child model later
+      region: child.region || 'Pesisir', // Use region from database
       childName: child.name,
       motherName: user?.email || ''
     }
     
+    console.log('[MENU-PLAN] Calling generateMenuFromAPI with data:', childData)
     await generateMenuFromAPI(childData)
   }
 
   const handleGuestNext = async () => {
     if (guestStep === 5) {
       // Last step - generate menu
+      // Ensure loading state is set immediately
+      setGeneratingMenu(true)
+      setGenerationProgress(0)
+      setGenerationMessage("Mempersiapkan...")
+      
+      // Small delay to ensure UI updates
+      await new Promise(resolve => setTimeout(resolve, 100))
+      
       await generateMenuFromAPI({
         age: parseInt(guestData.childAge),
         weight: parseFloat(guestData.childWeight),
@@ -512,7 +493,8 @@ function MenuPlanContent() {
 
   // Simplified loading logic - only show loading on initial mount
   const isInitialLoading = authLoading && !cacheInitializedRef.current
-  const isLoadingChildren = loading && user && !menuResponse && cacheInitializedRef.current
+  // Don't show loading spinner if we're about to generate menu (generatingMenu will show its own animation)
+  const isLoadingChildren = loading && user && !menuResponse && !generatingMenu && cacheInitializedRef.current
   
   if (isInitialLoading) {
     return (
@@ -544,11 +526,442 @@ function MenuPlanContent() {
     );
   }
 
-  // LOGGED IN USER - Show children list
-  if (user && guestStep !== 6) {
+  // RESULTS PAGE - Show recommendations (step 6) - CHECK THIS FIRST!
+  if (guestStep === 6 && menuResponse) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
         <div className="container mx-auto max-w-6xl">
+          <div className="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4 mb-8 px-4">
+            <Button
+              onClick={() => {
+                if (user) {
+                  setSelectedChild(null)
+                  setMenuResponse(null)
+                  setGuestStep(1)
+                  safeLocalStorage.removeItem('gata_menu_cache')
+                } else {
+                  setGuestStep(5)
+                }
+              }}
+              variant="outline"
+              className="w-full sm:w-auto border-eastern-blue-300 text-eastern-blue-700 hover:bg-eastern-blue-50"
+            >
+              <ChevronLeft size={20} className="mr-2" />
+              {user ? 'Pilih Anak Lain' : 'Ubah Data'}
+            </Button>
+            
+            {user && selectedChild && (
+              <Link href="/dashboard" className="w-full sm:w-auto">
+                <Button variant="outline" className="w-full sm:w-auto border-eastern-blue-300 text-eastern-blue-700 hover:bg-eastern-blue-50">
+                  Kelola Data Anak
+                </Button>
+              </Link>
+            )}
+            
+            <Button
+              onClick={async () => {
+                safeLocalStorage.removeItem('gata_menu_cache')
+                setMenuResponse(null)
+                setApiError(null)
+                
+                // Set loading immediately
+                setGeneratingMenu(true)
+                setGenerationProgress(0)
+                setGenerationMessage("Mempersiapkan...")
+                
+                // Small delay to ensure UI updates
+                await new Promise(resolve => setTimeout(resolve, 100))
+                
+                if (selectedChild && selectedChild.birth_date) {
+                  const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
+                  await generateMenuFromAPI({
+                    age: ageInMonths,
+                    weight: selectedChild.weight || 8,
+                    height: selectedChild.height || 70,
+                    allergies: selectedChild.allergies || [],
+                    gender: selectedChild.gender || 'laki-laki',
+                    region: 'Pesisir',
+                    childName: selectedChild.name,
+                    motherName: user?.email || ''
+                  })
+                } else {
+                  await generateMenuFromAPI({
+                    age: parseInt(guestData.childAge),
+                    weight: parseFloat(guestData.childWeight),
+                    height: parseFloat(guestData.childHeight),
+                    allergies: guestData.allergies,
+                    gender: guestData.childGender as 'laki-laki' | 'perempuan',
+                    region: guestData.region,
+                    childName: guestData.childName,
+                    motherName: guestData.motherName
+                  })
+                }
+              }}
+              disabled={generatingMenu}
+              className="w-full sm:w-auto bg-gradient-to-r from-green-500 to-green-600 text-white hover:from-green-600 hover:to-green-700 disabled:opacity-50"
+            >
+              {generatingMenu ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>🔄 Generate Menu Baru</>
+              )}
+            </Button>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="text-center mb-8">
+              <h1 className="text-3xl font-bold text-eastern-blue-900 mb-2">
+                Rekomendasi Menu MPASI
+              </h1>
+              <p className="text-eastern-blue-700">
+                {user && selectedChild ? (
+                  <>Menu untuk <span className="font-bold">{selectedChild.name}</span></>
+                ) : (
+                  <>Menu untuk <span className="font-bold">{guestData.childName}</span> - Ibu {guestData.motherName}</>
+                )}
+              </p>
+            </div>
+
+            {/* CTA untuk guest user */}
+            {!user && (
+              <Card className="p-6 bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white mb-8">
+                <h3 className="text-xl font-bold mb-2">Halo {guestData.motherName}! 👋</h3>
+                <p className="mb-4">Ingin menyimpan data {guestData.childName} dan mendapat rekomendasi yang lebih personal?</p>
+                <div className="flex gap-4">
+                  <Link href="/register">
+                    <Button variant="outline" className="bg-white text-eastern-blue-600 border-white hover:bg-eastern-blue-50">
+                      Daftar Sekarang
+                    </Button>
+                  </Link>
+                  <Link href="/login">
+                    <Button variant="outline" className="border-white text-white hover:bg-white hover:text-eastern-blue-600">
+                      Login
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            )}
+
+            {/* Menu Generation Loading */}
+            <MenuGenerationLoading 
+              isVisible={generatingMenu} 
+              progress={generationProgress}
+              message={generationMessage}
+              isSuccess={generationSuccess}
+            />
+            
+            {/* Show spinner when waiting for menu but not actively generating */}
+            {!menuResponse && !generatingMenu && !apiError && (
+              <div className="flex flex-col items-center justify-center py-16">
+                <Loader2 className="w-16 h-16 animate-spin text-eastern-blue-600 mb-4" />
+                <p className="text-eastern-blue-700 font-medium">Memuat menu...</p>
+              </div>
+            )}
+
+            {/* Error state */}
+            {apiError && !generatingMenu && (
+              <Card className="p-6 bg-red-50 border-red-200">
+                <div className="flex items-center gap-3 text-red-800">
+                  <AlertCircle className="w-6 h-6" />
+                  <div>
+                    <h3 className="font-bold mb-1">Terjadi Kesalahan</h3>
+                    <p className="text-sm">{apiError}</p>
+                  </div>
+                </div>
+                <Button 
+                  onClick={async () => {
+                    setApiError(null)
+                    setGeneratingMenu(true)
+                    setGenerationProgress(0)
+                    setGenerationMessage("Mempersiapkan...")
+                    
+                    await new Promise(resolve => setTimeout(resolve, 100))
+                    
+                    if (selectedChild && selectedChild.birth_date) {
+                      const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
+                      await generateMenuFromAPI({
+                        age: ageInMonths,
+                        weight: selectedChild.weight || 8,
+                        height: selectedChild.height || 70,
+                        allergies: selectedChild.allergies || [],
+                        gender: selectedChild.gender || 'laki-laki',
+                        region: 'Pesisir',
+                        childName: selectedChild.name,
+                        motherName: user?.email || ''
+                      })
+                    } else {
+                      await generateMenuFromAPI({
+                        age: parseInt(guestData.childAge),
+                        weight: parseFloat(guestData.childWeight),
+                        height: parseFloat(guestData.childHeight),
+                        allergies: guestData.allergies,
+                        gender: guestData.childGender as 'laki-laki' | 'perempuan',
+                        region: guestData.region,
+                        childName: guestData.childName,
+                        motherName: guestData.motherName
+                      })
+                    }
+                  }}
+                  disabled={generatingMenu}
+                  className="mt-4 bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                >
+                  {generatingMenu ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin inline" />
+                      Mencoba...
+                    </>
+                  ) : (
+                    'Coba Lagi'
+                  )}
+                </Button>
+              </Card>
+            )}
+
+            {/* Menu Recommendations from API */}
+            {menuResponse && !generatingMenu && menuResponse.data && (
+              <div className="space-y-6">
+                {/* Display nutrition requirements */}
+                {menuResponse.data.daily_summary && (
+                  <Card className="p-6 bg-gradient-to-r from-green-50 to-green-100 border-green-200">
+                    <h3 className="text-xl font-bold text-green-900 mb-4">📊 Kebutuhan Gizi Harian</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Energi</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_energy_kcal}
+                        </div>
+                        <div className="text-xs text-green-600">kkal</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Protein</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_protein_g}
+                        </div>
+                        <div className="text-xs text-green-600">gram</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Karbohidrat</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_carbs_g}
+                        </div>
+                        <div className="text-xs text-green-600">gram</div>
+                      </div>
+                      <div className="bg-white p-3 rounded-lg shadow">
+                        <div className="text-sm text-green-700">Lemak</div>
+                        <div className="text-2xl font-bold text-green-900">
+                          {menuResponse.data.daily_summary.total_fat_g}
+                        </div>
+                        <div className="text-xs text-green-600">gram</div>
+                      </div>
+                    </div>
+                    {menuResponse.data.daily_summary.akg_compliance && (
+                      <div className="mt-4 p-3 bg-white bg-opacity-60 rounded-lg">
+                        <p className="text-sm text-green-800">
+                          <strong>Kepatuhan AKG:</strong> {menuResponse.data.daily_summary.akg_compliance}
+                        </p>
+                      </div>
+                    )}
+                  </Card>
+                )}
+
+                <div className="text-center mb-6">
+                  <h2 className="text-2xl font-bold text-eastern-blue-900 mb-2">
+                    Menu Harian MPASI
+                  </h2>
+                  <p className="text-eastern-blue-700">
+                    Jadwal makan sehari dengan bahan dan kandungan gizi
+                  </p>
+                </div>
+
+                {/* Render each meal */}
+                {[
+                  { meal: menuResponse.data.breakfast, label: 'Sarapan', icon: '🌅', color: 'from-orange-100 to-orange-200' },
+                  { meal: menuResponse.data.morning_snack, label: 'Selingan Pagi', icon: '🍎', color: 'from-green-100 to-green-200' },
+                  { meal: menuResponse.data.lunch, label: 'Makan Siang', icon: '☀️', color: 'from-yellow-100 to-yellow-200' },
+                  { meal: menuResponse.data.afternoon_snack, label: 'Selingan Sore', icon: '🥨', color: 'from-purple-100 to-purple-200' },
+                  { meal: menuResponse.data.dinner, label: 'Makan Malam', icon: '🌙', color: 'from-blue-100 to-blue-200' }
+                ].map((mealSlot, idx) => (
+                  <motion.div
+                    key={idx}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.1 }}
+                  >
+                    <Card className="overflow-hidden border-2 border-eastern-blue-200 hover:border-eastern-blue-400 transition-all">
+                      <div className={`bg-gradient-to-r ${mealSlot.color} p-4`}>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-3">
+                            <span className="text-2xl">{mealSlot.icon}</span>
+                            <div>
+                              <div className="min-w-0">
+                                <h3 className="text-lg font-bold text-gray-800 truncate">{mealSlot.label}</h3>
+                                <div className="flex items-center text-sm text-gray-600 mt-1">
+                                  <Clock className="w-4 h-4 mr-1" />
+                                  {mealSlot.meal?.time || '-'}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          {mealSlot.meal?.nutrition?.energy_kcal && (
+                            <div className="text-right">
+                              <div className="text-sm font-medium text-gray-600">Kalori</div>
+                              <div className="text-xl font-bold text-gray-800">{mealSlot.meal.nutrition.energy_kcal}</div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-6">
+                        <div className="mb-4">
+                          <div className="flex items-center mb-2">
+                            <Utensils className="w-5 h-5 mr-2 flex-shrink-0" />
+                            <h4 className="text-xl font-bold text-eastern-blue-900 break-words">
+                              {mealSlot.meal?.menu_name || 'Menu'}
+                            </h4>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {/* Bahan-bahan */}
+                          <div>
+                            <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
+                              <Scale className="w-4 h-4 mr-2" />
+                              Bahan-bahan:
+                            </h5>
+                            <ul className="space-y-1">
+                              {(mealSlot.meal?.ingredients || []).map((ingredient: string, i: number) => (
+                                <li key={i} className="text-sm text-eastern-blue-700 flex">
+                                  <span className="w-2 h-2 bg-eastern-blue-400 rounded-full mt-2 mr-2 flex-shrink-0 flex-self-start"></span>
+                                  <span className="break-words">{ingredient}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            <div className="mt-3 text-sm">
+                              <span className="font-semibold text-eastern-blue-800">Porsi: </span>
+                              <span className="text-eastern-blue-700">{mealSlot.meal?.portion || '-'}</span>
+                            </div>
+                          </div>
+
+                          {/* Kandungan Gizi */}
+                          {mealSlot.meal?.nutrition && (
+                            <div>
+                              <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
+                                <Zap className="w-4 h-4 mr-2" />
+                                Kandungan Gizi:
+                              </h5>
+                              <div className="grid grid-cols-2 gap-2 text-sm break-words">
+                                {mealSlot.meal.nutrition.energy_kcal && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Kalori</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.energy_kcal} kkal</div>
+                                  </div>
+                                )}
+                                {mealSlot.meal.nutrition.protein_g && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Protein</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.protein_g}g</div>
+                                  </div>
+                                )}
+                                {mealSlot.meal.nutrition.carbs_g && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Karbohidrat</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.carbs_g}g</div>
+                                  </div>
+                                )}
+                                {mealSlot.meal.nutrition.fat_g && (
+                                  <div className="bg-eastern-blue-50 p-2 rounded">
+                                    <div className="font-medium text-eastern-blue-900">Lemak</div>
+                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.fat_g}g</div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Cara Pembuatan */}
+                        {mealSlot.meal?.instructions && Array.isArray(mealSlot.meal.instructions) && (
+                          <div className="mt-4">
+                            <h5 className="font-semibold text-eastern-blue-800 mb-2">Cara Pembuatan:</h5>
+                            <ol className="list-decimal list-inside text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg space-y-1 break-words">
+                              {mealSlot.meal.instructions.map((step: string, i: number) => (
+                                <li key={i} className="break-words">{step}</li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+
+            {/* Rekomendasi Umum */}
+            {menuResponse && !generatingMenu && menuResponse.recommendation && (
+              <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+                <h3 className="text-xl font-bold text-purple-900 mb-4">💡 Rekomendasi dari Ahli Gizi</h3>
+                <p className="text-purple-800 whitespace-pre-line">{menuResponse.recommendation}</p>
+              </Card>
+            )}
+
+            {/* Data summary */}
+            <div className="text-left bg-eastern-blue-50 p-4 rounded-lg mt-6 break-words">
+              <h4 className="font-semibold text-eastern-blue-900 mb-2">📊 Data yang digunakan:</h4>
+              {user && selectedChild ? (
+                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
+                  <p className="break-words"><span className="font-medium">Nama:</span> {selectedChild.name}</p>
+                  {selectedChild.gender && (
+                    <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {selectedChild.gender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
+                  )}
+                  {selectedChild.birth_date && (
+                    <p className="break-words"><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
+                  )}
+                  {selectedChild.weight && <p className="break-words"><span className="font-medium">Berat:</span> {selectedChild.weight} kg</p>}
+                  {selectedChild.height && <p className="break-words"><span className="font-medium">Tinggi:</span> {selectedChild.height} cm</p>}
+                  {selectedChild.allergies && selectedChild.allergies.length > 0 && (
+                    <p className="break-words"><span className="font-medium">Alergi:</span> {selectedChild.allergies.join(', ')}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
+                  <p className="break-words"><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
+                  <p className="break-words"><span className="font-medium">Anak:</span> {guestData.childName}</p>
+                  <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {guestData.childGender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
+                  <p className="break-words"><span className="font-medium">Usia:</span> {guestData.childAge} bulan</p>
+                  <p className="break-words"><span className="font-medium">Berat:</span> {guestData.childWeight} kg</p>
+                  <p className="break-words"><span className="font-medium">Tinggi:</span> {guestData.childHeight} cm</p>
+                  <p className="break-words"><span className="font-medium">Tipe Daerah:</span> {regionOptions.find(r => r.value === guestData.region)?.icon} {regionOptions.find(r => r.value === guestData.region)?.label}</p>
+                  <p className="break-words"><span className="font-medium">Alergi:</span> {guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    )
+  }
+
+  // LOGGED IN USER - Show children list
+  if (user && guestStep !== 6 && !menuResponse) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
+        {/* Show loading animation when generating for logged in user */}
+        <MenuGenerationLoading 
+          isVisible={generatingMenu} 
+          progress={generationProgress}
+          message={generationMessage}
+          isSuccess={generationSuccess}
+        />
+        
+        <div className={`container mx-auto max-w-6xl ${generatingMenu ? 'opacity-30 pointer-events-none' : ''}`}>
           <Link
             href="/"
             className="inline-flex items-center gap-2 text-eastern-blue-600 hover:text-eastern-blue-700 mb-8 font-semibold"
@@ -697,6 +1110,14 @@ function MenuPlanContent() {
   if (!user && guestStep < 6) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
+        {/* Show loading animation when generating */}
+        <MenuGenerationLoading 
+          isVisible={generatingMenu} 
+          progress={generationProgress}
+          message={generationMessage}
+          isSuccess={generationSuccess}
+        />
+        
         <div className="container mx-auto max-w-2xl">
           <Link
             href="/"
@@ -1007,28 +1428,37 @@ function MenuPlanContent() {
               {guestStep === 5 && (
                 <div className="space-y-6">
                   <div className="text-center mb-6">
-                    <h2 className="text-3xl font-bold text-eastern-blue-900 mb-2">Daerah Asal</h2>
-                    <p className="text-eastern-blue-700">Pilih daerah untuk rekomendasi makanan lokal</p>
+                    <h2 className="text-3xl font-bold text-eastern-blue-900 mb-2">Lokasi Tinggal</h2>
+                    <p className="text-eastern-blue-700">Pilih tipe daerah untuk rekomendasi makanan lokal</p>
                   </div>
 
                   <div>
-                    <label className="block text-eastern-blue-900 font-semibold mb-2">
-                      Daerah/Wilayah
+                    <label className="block text-eastern-blue-900 font-semibold mb-3">
+                      Tipe Daerah Tempat Tinggal
                     </label>
-                    <select
-                      name="region"
-                      value={guestData.region}
-                      onChange={handleGuestInputChange}
-                      className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
-                    >
-                      <option value="">Pilih daerah/wilayah</option>
+                    <div className="space-y-3">
                       {regionOptions.map((region) => (
-                        <option key={region.value} value={region.value}>
-                          {region.label}
-                        </option>
+                        <label
+                          key={region.value}
+                          className="flex items-center p-3 border-2 border-eastern-blue-200 rounded-lg cursor-pointer hover:bg-eastern-blue-50"
+                        >
+                          <input
+                            type="radio"
+                            name="region"
+                            value={region.value}
+                            checked={guestData.region === region.value}
+                            onChange={handleGuestInputChange}
+                            className="w-4 h-4 text-eastern-blue-600 cursor-pointer"
+                          />
+                          <span className="ml-3 text-lg">{region.icon}</span>
+                          <div className="ml-2">
+                            <span className="font-semibold text-eastern-blue-900">{region.label}</span>
+                            <span className="text-sm text-eastern-blue-600 ml-2">- {region.description}</span>
+                          </div>
+                        </label>
                       ))}
-                    </select>
-                    <p className="text-xs text-eastern-blue-600 mt-1">Untuk rekomendasi makanan lokal yang sesuai</p>
+                    </div>
+                    <p className="text-xs text-eastern-blue-600 mt-2">Pilih salah satu tipe daerah untuk rekomendasi bahan makanan yang sesuai</p>
                   </div>
 
                   <div className="bg-eastern-blue-50 p-4 rounded-lg">
@@ -1065,386 +1495,6 @@ function MenuPlanContent() {
                 {guestStep === 5 ? "Dapatkan Rekomendasi" : "Lanjutkan"}
                 <ChevronRight className="w-5 h-5 ml-2" />
               </Button>
-            </div>
-          </motion.div>
-        </div>
-      </div>
-    )
-  }
-
-  // RESULTS PAGE - Show recommendations (step 6)
-  if (guestStep === 6) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
-        <div className="container mx-auto max-w-6xl">
-          <div className="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4 mb-8 px-4">
-            <Button
-              onClick={() => {
-                if (user) {
-                  setSelectedChild(null)
-                  setMenuResponse(null)
-                  setGuestStep(1)
-                  safeLocalStorage.removeItem('gata_menu_cache')
-                } else {
-                  setGuestStep(5)
-                }
-              }}
-              variant="outline"
-              className="w-full sm:w-auto border-eastern-blue-300 text-eastern-blue-700 hover:bg-eastern-blue-50"
-            >
-              <ChevronLeft size={20} className="mr-2" />
-              {user ? 'Pilih Anak Lain' : 'Ubah Data'}
-            </Button>
-            
-            {user && selectedChild && (
-              <Link href="/dashboard" className="w-full sm:w-auto">
-                <Button variant="outline" className="w-full sm:w-auto border-eastern-blue-300 text-eastern-blue-700 hover:bg-eastern-blue-50">
-                  Kelola Data Anak
-                </Button>
-              </Link>
-            )}
-            
-            <Button
-              onClick={() => {
-                safeLocalStorage.removeItem('gata_menu_cache')
-                setMenuResponse(null)
-                setApiError(null)
-                if (selectedChild && selectedChild.birth_date) {
-                  const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
-                  generateMenuFromAPI({
-                    age: ageInMonths,
-                    weight: selectedChild.weight || 8,
-                    height: selectedChild.height || 70,
-                    allergies: selectedChild.allergies || [],
-                    gender: selectedChild.gender || 'laki-laki',
-                    region: 'Jakarta',
-                    childName: selectedChild.name,
-                    motherName: user?.email || ''
-                  })
-                } else {
-                  generateMenuFromAPI({
-                    age: parseInt(guestData.childAge),
-                    weight: parseFloat(guestData.childWeight),
-                    height: parseFloat(guestData.childHeight),
-                    allergies: guestData.allergies,
-                    gender: guestData.childGender as 'laki-laki' | 'perempuan',
-                    region: guestData.region,
-                    childName: guestData.childName,
-                    motherName: guestData.motherName
-                  })
-                }
-              }}
-              className="w-full sm:w-auto bg-gradient-to-r from-green-500 to-green-600 text-white hover:from-green-600 hover:to-green-700"
-            >
-              🔄 Generate Menu Baru
-            </Button>
-          </div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <div className="text-center mb-8">
-              <h1 className="text-3xl font-bold text-eastern-blue-900 mb-2">
-                Rekomendasi Menu MPASI
-              </h1>
-              <p className="text-eastern-blue-700">
-                {user && selectedChild ? (
-                  <>Menu untuk <span className="font-bold">{selectedChild.name}</span></>
-                ) : (
-                  <>Menu untuk <span className="font-bold">{guestData.childName}</span> - Ibu {guestData.motherName}</>
-                )}
-              </p>
-            </div>
-
-            {/* CTA untuk guest user */}
-            {!user && (
-              <Card className="p-6 bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white mb-8">
-                <h3 className="text-xl font-bold mb-2">Halo {guestData.motherName}! 👋</h3>
-                <p className="mb-4">Ingin menyimpan data {guestData.childName} dan mendapat rekomendasi yang lebih personal?</p>
-                <div className="flex gap-4">
-                  <Link href="/register">
-                    <Button variant="outline" className="bg-white text-eastern-blue-600 border-white hover:bg-eastern-blue-50">
-                      Daftar Sekarang
-                    </Button>
-                  </Link>
-                  <Link href="/login">
-                    <Button variant="outline" className="border-white text-white hover:bg-white hover:text-eastern-blue-600">
-                      Login
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            )}
-
-            {/* Loading state while generating */}
-            {/* Menu Generation Loading */}
-            <MenuGenerationLoading 
-              isVisible={generatingMenu} 
-              progress={generationProgress}
-              message={generationMessage}
-              isSuccess={generationSuccess}
-            />
-
-            {/* Error state */}
-            {apiError && !generatingMenu && (
-              <Card className="p-6 bg-red-50 border-red-200">
-                <div className="flex items-center gap-3 text-red-800">
-                  <AlertCircle className="w-6 h-6" />
-                  <div>
-                    <h3 className="font-bold mb-1">Terjadi Kesalahan</h3>
-                    <p className="text-sm">{apiError}</p>
-                  </div>
-                </div>
-                <Button 
-                  onClick={() => {
-                    if (selectedChild && selectedChild.birth_date) {
-                      const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
-                      generateMenuFromAPI({
-                        age: ageInMonths,
-                        weight: selectedChild.weight || 8,
-                        height: selectedChild.height || 70,
-                        allergies: selectedChild.allergies || [],
-                        gender: selectedChild.gender || 'laki-laki',
-                        region: 'Jakarta'
-                      })
-                    } else {
-                      generateMenuFromAPI({
-                        age: parseInt(guestData.childAge),
-                        weight: parseFloat(guestData.childWeight),
-                        height: parseFloat(guestData.childHeight),
-                        allergies: guestData.allergies,
-                        gender: guestData.childGender as 'laki-laki' | 'perempuan',
-                        region: guestData.region
-                      })
-                    }
-                  }}
-                  className="mt-4 bg-red-600 hover:bg-red-700"
-                >
-                  Coba Lagi
-                </Button>
-              </Card>
-            )}
-
-            {/* Menu Recommendations from API */}
-            {menuResponse && !generatingMenu && menuResponse.data && (
-              <div className="space-y-6">
-                {/* Display nutrition requirements */}
-                {menuResponse.data.daily_summary && (
-                  <Card className="p-6 bg-gradient-to-r from-green-50 to-green-100 border-green-200">
-                    <h3 className="text-xl font-bold text-green-900 mb-4">📊 Kebutuhan Gizi Harian</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="bg-white p-3 rounded-lg shadow">
-                        <div className="text-sm text-green-700">Energi</div>
-                        <div className="text-2xl font-bold text-green-900">
-                          {menuResponse.data.daily_summary.total_energy_kcal}
-                        </div>
-                        <div className="text-xs text-green-600">kkal</div>
-                      </div>
-                      <div className="bg-white p-3 rounded-lg shadow">
-                        <div className="text-sm text-green-700">Protein</div>
-                        <div className="text-2xl font-bold text-green-900">
-                          {menuResponse.data.daily_summary.total_protein_g}
-                        </div>
-                        <div className="text-xs text-green-600">gram</div>
-                      </div>
-                      <div className="bg-white p-3 rounded-lg shadow">
-                        <div className="text-sm text-green-700">Karbohidrat</div>
-                        <div className="text-2xl font-bold text-green-900">
-                          {menuResponse.data.daily_summary.total_carbs_g}
-                        </div>
-                        <div className="text-xs text-green-600">gram</div>
-                      </div>
-                      <div className="bg-white p-3 rounded-lg shadow">
-                        <div className="text-sm text-green-700">Lemak</div>
-                        <div className="text-2xl font-bold text-green-900">
-                          {menuResponse.data.daily_summary.total_fat_g}
-                        </div>
-                        <div className="text-xs text-green-600">gram</div>
-                      </div>
-                    </div>
-                    {menuResponse.data.daily_summary.akg_compliance && (
-                      <div className="mt-4 p-3 bg-white bg-opacity-60 rounded-lg">
-                        <p className="text-sm text-green-800">
-                          <strong>Kepatuhan AKG:</strong> {menuResponse.data.daily_summary.akg_compliance}
-                        </p>
-                      </div>
-                    )}
-                  </Card>
-                )}
-
-                <div className="text-center mb-6">
-                  <h2 className="text-2xl font-bold text-eastern-blue-900 mb-2">
-                    Menu Harian MPASI
-                  </h2>
-                  <p className="text-eastern-blue-700">
-                    Jadwal makan sehari dengan bahan dan kandungan gizi
-                  </p>
-                </div>
-
-                {/* Render each meal */}
-                {[
-                  { meal: menuResponse.data.breakfast, label: 'Sarapan', icon: '🌅', color: 'from-orange-100 to-orange-200' },
-                  { meal: menuResponse.data.morning_snack, label: 'Selingan Pagi', icon: '🍎', color: 'from-green-100 to-green-200' },
-                  { meal: menuResponse.data.lunch, label: 'Makan Siang', icon: '☀️', color: 'from-yellow-100 to-yellow-200' },
-                  { meal: menuResponse.data.afternoon_snack, label: 'Selingan Sore', icon: '🥨', color: 'from-purple-100 to-purple-200' },
-                  { meal: menuResponse.data.dinner, label: 'Makan Malam', icon: '🌙', color: 'from-blue-100 to-blue-200' }
-                ].map((mealSlot, idx) => (
-                  <motion.div
-                    key={idx}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: idx * 0.1 }}
-                  >
-                    <Card className="overflow-hidden border-2 border-eastern-blue-200 hover:border-eastern-blue-400 transition-all">
-                      <div className={`bg-gradient-to-r ${mealSlot.color} p-4`}>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-3">
-                            <span className="text-2xl">{mealSlot.icon}</span>
-                            <div>
-                              <div className="min-w-0">
-                                <h3 className="text-lg font-bold text-gray-800 truncate">{mealSlot.label}</h3>
-                                <div className="flex items-center text-sm text-gray-600 mt-1">
-                                  <Clock className="w-4 h-4 mr-1" />
-                                  {mealSlot.meal?.time || '-'}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                          {mealSlot.meal?.nutrition?.energy_kcal && (
-                            <div className="text-right">
-                              <div className="text-sm font-medium text-gray-600">Kalori</div>
-                              <div className="text-xl font-bold text-gray-800">{mealSlot.meal.nutrition.energy_kcal}</div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="p-6">
-                        <div className="mb-4">
-                          <div className="flex items-center mb-2">
-                            <Utensils className="w-5 h-5 mr-2 flex-shrink-0" />
-                            <h4 className="text-xl font-bold text-eastern-blue-900 break-words">
-                              {mealSlot.meal?.menu_name || 'Menu'}
-                            </h4>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {/* Bahan-bahan */}
-                          <div>
-                            <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
-                              <Scale className="w-4 h-4 mr-2" />
-                              Bahan-bahan:
-                            </h5>
-                            <ul className="space-y-1">
-                              {(mealSlot.meal?.ingredients || []).map((ingredient: string, i: number) => (
-                                <li key={i} className="text-sm text-eastern-blue-700 flex">
-                                  <span className="w-2 h-2 bg-eastern-blue-400 rounded-full mt-2 mr-2 flex-shrink-0 flex-self-start"></span>
-                                  <span className="break-words">{ingredient}</span>
-                                </li>
-                              ))}
-                            </ul>
-                            <div className="mt-3 text-sm">
-                              <span className="font-semibold text-eastern-blue-800">Porsi: </span>
-                              <span className="text-eastern-blue-700">{mealSlot.meal?.portion || '-'}</span>
-                            </div>
-                          </div>
-
-                          {/* Kandungan Gizi */}
-                          {mealSlot.meal?.nutrition && (
-                            <div>
-                              <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
-                                <Zap className="w-4 h-4 mr-2" />
-                                Kandungan Gizi:
-                              </h5>
-                              <div className="grid grid-cols-2 gap-2 text-sm break-words">
-                                {mealSlot.meal.nutrition.energy_kcal && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Kalori</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.energy_kcal} kkal</div>
-                                  </div>
-                                )}
-                                {mealSlot.meal.nutrition.protein_g && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Protein</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.protein_g}g</div>
-                                  </div>
-                                )}
-                                {mealSlot.meal.nutrition.carbs_g && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Karbohidrat</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.carbs_g}g</div>
-                                  </div>
-                                )}
-                                {mealSlot.meal.nutrition.fat_g && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Lemak</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.fat_g}g</div>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Cara Pembuatan */}
-                        {mealSlot.meal?.instructions && Array.isArray(mealSlot.meal.instructions) && (
-                          <div className="mt-4">
-                            <h5 className="font-semibold text-eastern-blue-800 mb-2">Cara Pembuatan:</h5>
-                            <ol className="list-decimal list-inside text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg space-y-1 break-words">
-                              {mealSlot.meal.instructions.map((step: string, i: number) => (
-                                <li key={i} className="break-words">{step}</li>
-                              ))}
-                            </ol>
-                          </div>
-                        )}
-                      </div>
-                    </Card>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-
-            {/* Rekomendasi Umum */}
-            {menuResponse && !generatingMenu && menuResponse.recommendation && (
-              <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-                <h3 className="text-xl font-bold text-purple-900 mb-4">💡 Rekomendasi dari Ahli Gizi</h3>
-                <p className="text-purple-800 whitespace-pre-line">{menuResponse.recommendation}</p>
-              </Card>
-            )}
-
-            {/* Data summary */}
-            <div className="text-left bg-eastern-blue-50 p-4 rounded-lg mt-6 break-words">
-              <h4 className="font-semibold text-eastern-blue-900 mb-2">📊 Data yang digunakan:</h4>
-              {user && selectedChild ? (
-                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
-                  <p className="break-words"><span className="font-medium">Nama:</span> {selectedChild.name}</p>
-                  {selectedChild.gender && (
-                    <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {selectedChild.gender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
-                  )}
-                  {selectedChild.birth_date && (
-                    <p className="break-words"><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
-                  )}
-                  {selectedChild.weight && <p className="break-words"><span className="font-medium">Berat:</span> {selectedChild.weight} kg</p>}
-                  {selectedChild.height && <p className="break-words"><span className="font-medium">Tinggi:</span> {selectedChild.height} cm</p>}
-                  {selectedChild.allergies && selectedChild.allergies.length > 0 && (
-                    <p className="break-words"><span className="font-medium">Alergi:</span> {selectedChild.allergies.join(', ')}</p>
-                  )}
-                </div>
-              ) : (
-                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
-                  <p className="break-words"><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
-                  <p className="break-words"><span className="font-medium">Anak:</span> {guestData.childName}</p>
-                  <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {guestData.childGender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
-                  <p className="break-words"><span className="font-medium">Usia:</span> {guestData.childAge} bulan</p>
-                  <p className="break-words"><span className="font-medium">Berat:</span> {guestData.childWeight} kg</p>
-                  <p className="break-words"><span className="font-medium">Tinggi:</span> {guestData.childHeight} cm</p>
-                  <p className="break-words"><span className="font-medium">Daerah:</span> {regionOptions.find(r => r.value === guestData.region)?.label}</p>
-                  <p className="break-words"><span className="font-medium">Alergi:</span> {guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</p>
-                </div>
-              )}
             </div>
           </motion.div>
         </div>

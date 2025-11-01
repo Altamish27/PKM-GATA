@@ -73,7 +73,7 @@ function OnboardingContent() {
     childGender: "laki-laki" as "laki-laki" | "perempuan",
     allergies: [] as string[],
     localFoods: [] as string[],
-     region: "pesisir",
+     region: "Pesisir",
   })
 
   useEffect(() => {
@@ -105,7 +105,7 @@ function OnboardingContent() {
           childGender: child.gender || "laki-laki",
           allergies: child.allergies || [],
           localFoods: [], // Default empty, user can select again
-          region: child.region || "Jakarta",
+          region: child.region || "Pesisir",
         })
       }
     } catch (error) {
@@ -442,16 +442,41 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-eastern-blue-900 mb-2">Daerah/Wilayah</label>
-                      <select
-                        name="region"
-                        value={formData.region}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-3 border-2 border-eastern-blue-200 rounded-xl focus:border-eastern-blue-500 focus:outline-none bg-eastern-blue-50"
-                      >
-                        <option value="pesisir">Pesisir</option>
-                        <option value="pegunungan">Pegunungan</option>
-                      </select>
+                    <label className="block text-sm font-semibold text-eastern-blue-900 mb-3">Tipe Daerah Tempat Tinggal</label>
+                    <div className="space-y-3">
+                      <label className="flex items-center p-3 border-2 border-eastern-blue-200 rounded-lg cursor-pointer hover:bg-eastern-blue-50">
+                        <input
+                          type="radio"
+                          name="region"
+                          value="Pesisir"
+                          checked={formData.region === 'Pesisir' || formData.region === 'pesisir'}
+                          onChange={(e) => setFormData(prev => ({ ...prev, region: e.target.value }))}
+                          className="w-4 h-4 text-eastern-blue-600 cursor-pointer"
+                        />
+                        <span className="ml-3 text-lg">🌊</span>
+                        <div className="ml-2">
+                          <span className="font-semibold text-eastern-blue-900">Pesisir</span>
+                          <span className="text-sm text-eastern-blue-600 ml-2">- Daerah dekat laut/pantai</span>
+                        </div>
+                      </label>
+                      
+                      <label className="flex items-center p-3 border-2 border-eastern-blue-200 rounded-lg cursor-pointer hover:bg-eastern-blue-50">
+                        <input
+                          type="radio"
+                          name="region"
+                          value="Pegunungan"
+                          checked={formData.region === 'Pegunungan' || formData.region === 'pegunungan'}
+                          onChange={(e) => setFormData(prev => ({ ...prev, region: e.target.value }))}
+                          className="w-4 h-4 text-eastern-blue-600 cursor-pointer"
+                        />
+                        <span className="ml-3 text-lg">⛰️</span>
+                        <div className="ml-2">
+                          <span className="font-semibold text-eastern-blue-900">Pegunungan</span>
+                          <span className="text-sm text-eastern-blue-600 ml-2">- Daerah dataran tinggi</span>
+                        </div>
+                      </label>
+                    </div>
+                    <p className="text-xs text-eastern-blue-600 mt-2">Pilih salah satu tipe daerah untuk rekomendasi bahan makanan yang sesuai</p>
                   </div>
                 </div>
               )}

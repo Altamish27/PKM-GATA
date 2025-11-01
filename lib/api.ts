@@ -1,7 +1,7 @@
 // API Service untuk koneksi ke RAG Backend
 // Using Next.js API route as proxy to avoid CORS issues
-const API_BASE_URL = '/api' // Local Next.js API route that proxies to Ragny API
-const RAGNY_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://giziasisten.azurewebsites.net'
+const API_BASE_URL = '/api' // Next.js API route that proxies to backend
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://giziasisten.azurewebsites.net'
 
 // Types matching backend models
 export interface UserProfile {
@@ -87,11 +87,46 @@ export interface RagnyAPIResponse {
 export type MenuPlanResponse = RagnyAPIResponse | any
 
 /**
- * Generate menu plan MPASI dari Ragny's RAG backend (via Next.js proxy)
+ * Helper: Retry fetch with exponential backoff
+ */
+async function fetchWithRetry(
+  url: string, 
+  options: RequestInit, 
+  maxRetries: number = 2,
+  baseDelay: number = 2000
+): Promise<Response> {
+  for (let i = 0; i <= maxRetries; i++) {
+    try {
+      const response = await fetch(url, options)
+      
+      // If 503 and not last retry, wait and retry
+      if (response.status === 503 && i < maxRetries) {
+        const delay = baseDelay * Math.pow(2, i)
+        console.log(`⏳ [API] Retrying after ${delay}ms (attempt ${i + 1}/${maxRetries})...`)
+        await new Promise(resolve => setTimeout(resolve, delay))
+        continue
+      }
+      
+      return response
+    } catch (error) {
+      if (i === maxRetries) throw error
+      
+      const delay = baseDelay * Math.pow(2, i)
+      console.log(`⏳ [API] Network error, retrying after ${delay}ms...`)
+      await new Promise(resolve => setTimeout(resolve, delay))
+    }
+  }
+  
+  throw new Error('Max retries reached')
+}
+
+/**
+ * Generate menu plan MPASI dari Ragny's RAG backend (via Next.js API route)
  */
 export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPlanResponse> {
-  console.log('📡 [API] Calling generateMenuPlan via Next.js proxy...')
+  console.log('📡 [API] Calling generateMenuPlan via Next.js API route...')
   console.log('   URL:', `${API_BASE_URL}/generate-menu`)
+  console.log('   Backend URL:', BACKEND_URL)
   console.log('   Method: POST')
 
   // Map frontend request shape to backend MenuGenerationRequest
@@ -109,11 +144,11 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
   try {
     const startTime = Date.now()
 
-    console.log('📤 [API] Mengirim request ke proxy API...')
+    console.log('📤 [API] Mengirim request ke Next.js API route...')
     console.log('   Payload:', JSON.stringify(payload, null, 2))
     
-    // Call Next.js API route instead of directly calling Ragny API
-    const response = await fetch(`${API_BASE_URL}/generate-menu`, {
+    // Call Next.js API route with retry logic for 503 errors
+    const response = await fetchWithRetry(`${API_BASE_URL}/generate-menu`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -128,7 +163,23 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
       const errorData = await response.json().catch(() => ({}))
       console.error('❌ [API] Request gagal:', errorData)
       
-      const errorMessage = errorData.detail || errorData.error || `HTTP error! status: ${response.status}`
+      // Handle specific error cases
+      let errorMessage = errorData.detail || errorData.error || `HTTP error! status: ${response.status}`
+      
+      // Clean up Azure error HTML if present
+      if (typeof errorMessage === 'string' && errorMessage.includes('<div')) {
+        errorMessage = 'Backend API sedang tidak tersedia. Silakan coba beberapa saat lagi.'
+      }
+      
+      // Add specific messages for common status codes
+      if (response.status === 503) {
+        errorMessage = 'Layanan backend sedang tidak tersedia (503). Silakan tunggu beberapa menit dan coba lagi.'
+      } else if (response.status === 502) {
+        errorMessage = 'Gateway error (502). Backend sedang restart, mohon tunggu sebentar.'
+      } else if (response.status >= 500) {
+        errorMessage = `Server error (${response.status}). Silakan coba lagi nanti.`
+      }
+      
       throw new Error(errorMessage)
     }
 
@@ -160,10 +211,10 @@ export async function generateMenuPlan(request: MenuPlanRequest): Promise<MenuPl
 }
 
 /**
- * Health check endpoint for Ragny's API (via Next.js proxy)
+ * Health check endpoint for Ragny's API (via Next.js API route)
  */
 export async function checkAPIHealth(): Promise<any> {
-  console.log('🏥 [API] Checking API status via proxy...')
+  console.log('🏥 [API] Checking API status via Next.js route...')
   console.log('   URL:', `${API_BASE_URL}/generate-menu`)
 
   try {
