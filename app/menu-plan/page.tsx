@@ -629,26 +629,6 @@ function MenuPlanContent() {
               </p>
             </div>
 
-            {/* CTA untuk guest user */}
-            {!user && (
-              <Card className="p-6 bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white mb-8">
-                <h3 className="text-xl font-bold mb-2">Halo {guestData.motherName}! 👋</h3>
-                <p className="mb-4">Ingin menyimpan data {guestData.childName} dan mendapat rekomendasi yang lebih personal?</p>
-                <div className="flex gap-4">
-                  <Link href="/register">
-                    <Button variant="outline" className="bg-white text-eastern-blue-600 border-white hover:bg-eastern-blue-50">
-                      Daftar Sekarang
-                    </Button>
-                  </Link>
-                  <Link href="/login">
-                    <Button variant="outline" className="border-white text-white hover:bg-white hover:text-eastern-blue-600">
-                      Login
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            )}
-
             {/* Menu Generation Loading */}
             <MenuGenerationLoading 
               isVisible={generatingMenu} 
@@ -786,12 +766,118 @@ function MenuPlanContent() {
                   </Card>
                 )}
 
+                {/* Tabel Ringkasan Menu */}
+                <Card className="p-4 md:p-6 bg-white border-2 border-eastern-blue-200">
+                  <h3 className="text-lg md:text-xl font-bold text-eastern-blue-900 mb-4 text-center">
+                    📋 Ringkasan Menu Harian
+                  </h3>
+                  <div className="overflow-x-auto -mx-2 md:mx-0">
+                    <table className="w-full border-collapse">
+                      <thead>
+                            <tr className="bg-eastern-blue-100">
+                              <th className="border border-eastern-blue-300 px-3 md:px-4 py-2 md:py-3 text-left font-bold text-eastern-blue-900 text-sm md:text-base whitespace-nowrap">
+                                Waktu Makan
+                              </th>
+                              <th className="border border-eastern-blue-300 px-3 md:px-4 py-2 md:py-3 text-left font-bold text-eastern-blue-900 text-sm md:text-base">
+                                Nama Menu
+                              </th>
+                            </tr>
+                          </thead>
+                      <tbody>
+                        {menuResponse.data.breakfast && (
+                          <tr className="hover:bg-orange-50 transition-colors">
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3">
+                              <div className="flex flex-col md:flex-row md:items-center gap-1 md:gap-2">
+                                <div className="flex items-center gap-1 md:gap-2">
+                                
+                                  <span className="font-semibold text-eastern-blue-900 text-sm md:text-base whitespace-nowrap">Sarapan</span>
+                                </div>
+                                <span className="text-xs md:text-sm text-eastern-blue-600">({menuResponse.data.breakfast.time})</span>
+                              </div>
+                            </td>
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3 text-eastern-blue-800 text-sm md:text-base">
+                              {menuResponse.data.breakfast.menu_name}
+                            </td>
+                          </tr>
+                        )}
+                        {menuResponse.data.morning_snack && (
+                          <tr className="hover:bg-green-50 transition-colors">
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3">
+                              <div className="flex flex-col md:flex-row md:items-center gap-1 md:gap-2">
+                                <div className="flex items-center gap-1 md:gap-2">
+                                  
+                                  <span className="font-semibold text-eastern-blue-900 text-sm md:text-base whitespace-nowrap">Selingan Pagi</span>
+                                </div>
+                                <span className="text-xs md:text-sm text-eastern-blue-600">({menuResponse.data.morning_snack.time})</span>
+                              </div>
+                            </td>
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3 text-eastern-blue-800 text-sm md:text-base">
+                              {menuResponse.data.morning_snack.menu_name}
+                            </td>
+                          </tr>
+                        )}
+                        {menuResponse.data.lunch && (
+                          <tr className="hover:bg-yellow-50 transition-colors">
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3">
+                              <div className="flex flex-col md:flex-row md:items-center gap-1 md:gap-2">
+                                <div className="flex items-center gap-1 md:gap-2">
+                              
+                                  <span className="font-semibold text-eastern-blue-900 text-sm md:text-base whitespace-nowrap">Makan Siang</span>
+                                </div>
+                                <span className="text-xs md:text-sm text-eastern-blue-600">({menuResponse.data.lunch.time})</span>
+                              </div>
+                            </td>
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3 text-eastern-blue-800 text-sm md:text-base">
+                              {menuResponse.data.lunch.menu_name}
+                            </td>
+                          </tr>
+                        )}
+                        {menuResponse.data.afternoon_snack && (
+                          <tr className="hover:bg-purple-50 transition-colors">
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3">
+                              <div className="flex flex-col md:flex-row md:items-center gap-1 md:gap-2">
+                                <div className="flex items-center gap-1 md:gap-2">
+                                 
+                                  <span className="font-semibold text-eastern-blue-900 text-sm md:text-base whitespace-nowrap">Selingan Sore</span>
+                                </div>
+                                <span className="text-xs md:text-sm text-eastern-blue-600">({menuResponse.data.afternoon_snack.time})</span>
+                              </div>
+                            </td>
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3 text-eastern-blue-800 text-sm md:text-base">
+                              {menuResponse.data.afternoon_snack.menu_name}
+                            </td>
+                          </tr>
+                        )}
+                        {menuResponse.data.dinner && (
+                          <tr className="hover:bg-blue-50 transition-colors">
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3">
+                              <div className="flex flex-col md:flex-row md:items-center gap-1 md:gap-2">
+                                <div className="flex items-center gap-1 md:gap-2">
+                               
+                                  <span className="font-semibold text-eastern-blue-900 text-sm md:text-base whitespace-nowrap">Makan Malam</span>
+                                </div>
+                                <span className="text-xs md:text-sm text-eastern-blue-600">({menuResponse.data.dinner.time})</span>
+                              </div>
+                            </td>
+                            <td className="border border-eastern-blue-200 px-3 md:px-4 py-2 md:py-3 text-eastern-blue-800 text-sm md:text-base">
+                              {menuResponse.data.dinner.menu_name}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-xs md:text-sm text-eastern-blue-600 mt-4 text-center px-2">
+                    💡 Scroll ke bawah untuk melihat detail resep, bahan, dan cara pembuatan
+                  </p>
+                </Card>
+
                 <div className="text-center mb-6">
                   <h2 className="text-2xl font-bold text-eastern-blue-900 mb-2">
-                    Menu Harian MPASI
+                    Detail Menu & Resep
                   </h2>
                   <p className="text-eastern-blue-700">
-                    Jadwal makan sehari dengan bahan dan kandungan gizi
+                    Bahan, porsi, kandungan gizi, dan cara pembuatan lengkap
                   </p>
                 </div>
 
