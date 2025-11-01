@@ -5,7 +5,7 @@ import Link from "next/link"
 import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { ChevronLeft, Baby, Plus, ArrowRight, ChevronRight, AlertCircle, Clock, Utensils, Scale, Zap, Loader2 } from "lucide-react"
+import { ChevronLeft, Baby, Plus, ArrowRight, ChevronRight, AlertCircle, Clock, Utensils, Scale, Zap, Loader2, ChevronDown, ChevronUp } from "lucide-react"
 import { useAuth } from '@/hooks/use-auth'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getChildren, Child } from '@/lib/supabase'
@@ -84,6 +84,9 @@ function MenuPlanContent() {
   // API Response state
   const [menuResponse, setMenuResponse] = useState<MenuPlanResponse | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
+  
+  // Accordion state for instructions
+  const [expandedInstructions, setExpandedInstructions] = useState<{ [key: number]: boolean }>({})
   
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -883,119 +886,161 @@ function MenuPlanContent() {
 
                 {/* Render each meal */}
                 {[
-                  { meal: menuResponse.data.breakfast, label: 'Sarapan', icon: '🌅', color: 'from-orange-100 to-orange-200' },
-                  { meal: menuResponse.data.morning_snack, label: 'Selingan Pagi', icon: '🍎', color: 'from-green-100 to-green-200' },
-                  { meal: menuResponse.data.lunch, label: 'Makan Siang', icon: '☀️', color: 'from-yellow-100 to-yellow-200' },
-                  { meal: menuResponse.data.afternoon_snack, label: 'Selingan Sore', icon: '🥨', color: 'from-purple-100 to-purple-200' },
-                  { meal: menuResponse.data.dinner, label: 'Makan Malam', icon: '🌙', color: 'from-blue-100 to-blue-200' }
+                  { meal: menuResponse.data.breakfast, label: 'Sarapan', color: 'border-orange-200 bg-orange-50' },
+                  { meal: menuResponse.data.morning_snack, label: 'Selingan Pagi', color: 'border-green-200 bg-green-50' },
+                  { meal: menuResponse.data.lunch, label: 'Makan Siang', color: 'border-yellow-200 bg-yellow-50' },
+                  { meal: menuResponse.data.afternoon_snack, label: 'Selingan Sore', color: 'border-purple-200 bg-purple-50' },
+                  { meal: menuResponse.data.dinner, label: 'Makan Malam', color: 'border-blue-200 bg-blue-50' }
                 ].map((mealSlot, idx) => (
                   <motion.div
                     key={idx}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.1 }}
                   >
-                    <Card className="overflow-hidden border-2 border-eastern-blue-200 hover:border-eastern-blue-400 transition-all">
-                      <div className={`bg-gradient-to-r ${mealSlot.color} p-4`}>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-3">
-                            <span className="text-2xl">{mealSlot.icon}</span>
-                            <div>
-                              <div className="min-w-0">
-                                <h3 className="text-lg font-bold text-gray-800 truncate">{mealSlot.label}</h3>
-                                <div className="flex items-center text-sm text-gray-600 mt-1">
-                                  <Clock className="w-4 h-4 mr-1" />
-                                  {mealSlot.meal?.time || '-'}
-                                </div>
-                              </div>
+                    <Card className={`overflow-hidden border-2 ${mealSlot.color} hover:shadow-lg transition-all`}>
+                      {/* Header */}
+                      <div className="p-4 md:p-5 border-b border-gray-200">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                                {mealSlot.label}
+                              </span>
+                              {mealSlot.meal?.time && (
+                                <span className="text-xs text-gray-500 flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {mealSlot.meal.time}
+                                </span>
+                              )}
                             </div>
+                            <h3 className="text-lg md:text-xl font-bold text-eastern-blue-900 break-words">
+                              {mealSlot.meal?.menu_name || 'Menu'}
+                            </h3>
                           </div>
                           {mealSlot.meal?.nutrition?.energy_kcal && (
-                            <div className="text-right">
-                              <div className="text-sm font-medium text-gray-600">Kalori</div>
-                              <div className="text-xl font-bold text-gray-800">{mealSlot.meal.nutrition.energy_kcal}</div>
+                            <div className="text-right flex-shrink-0">
+                              <div className="text-2xl font-bold text-eastern-blue-900">
+                                {mealSlot.meal.nutrition.energy_kcal}
+                              </div>
+                              <div className="text-xs text-gray-600">kkal</div>
                             </div>
                           )}
                         </div>
                       </div>
 
-                      <div className="p-6">
-                        <div className="mb-4">
-                          <div className="flex items-center mb-2">
-                            <Utensils className="w-5 h-5 mr-2 flex-shrink-0" />
-                            <h4 className="text-xl font-bold text-eastern-blue-900 break-words">
-                              {mealSlot.meal?.menu_name || 'Menu'}
-                            </h4>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {/* Bahan-bahan */}
-                          <div>
-                            <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
-                              <Scale className="w-4 h-4 mr-2" />
-                              Bahan-bahan:
-                            </h5>
-                            <ul className="space-y-1">
-                              {(mealSlot.meal?.ingredients || []).map((ingredient: string, i: number) => (
-                                <li key={i} className="text-sm text-eastern-blue-700 flex">
-                                  <span className="w-2 h-2 bg-eastern-blue-400 rounded-full mt-2 mr-2 flex-shrink-0 flex-self-start"></span>
-                                  <span className="break-words">{ingredient}</span>
-                                </li>
-                              ))}
-                            </ul>
-                            <div className="mt-3 text-sm">
-                              <span className="font-semibold text-eastern-blue-800">Porsi: </span>
-                              <span className="text-eastern-blue-700">{mealSlot.meal?.portion || '-'}</span>
-                            </div>
-                          </div>
-
-                          {/* Kandungan Gizi */}
-                          {mealSlot.meal?.nutrition && (
-                            <div>
-                              <h5 className="font-semibold text-eastern-blue-800 mb-3 flex items-center">
-                                <Zap className="w-4 h-4 mr-2" />
-                                Kandungan Gizi:
-                              </h5>
-                              <div className="grid grid-cols-2 gap-2 text-sm break-words">
-                                {mealSlot.meal.nutrition.energy_kcal && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Kalori</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.energy_kcal} kkal</div>
-                                  </div>
-                                )}
-                                {mealSlot.meal.nutrition.protein_g && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Protein</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.protein_g}g</div>
-                                  </div>
-                                )}
-                                {mealSlot.meal.nutrition.carbs_g && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Karbohidrat</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.carbs_g}g</div>
-                                  </div>
-                                )}
-                                {mealSlot.meal.nutrition.fat_g && (
-                                  <div className="bg-eastern-blue-50 p-2 rounded">
-                                    <div className="font-medium text-eastern-blue-900">Lemak</div>
-                                    <div className="text-eastern-blue-700">{mealSlot.meal.nutrition.fat_g}g</div>
-                                  </div>
-                                )}
+                      <div className="p-4 md:p-6 space-y-4">
+                        {/* Bahan-bahan */}
+                        <div className="bg-white p-4 rounded-lg border border-gray-200">
+                          <h5 className="font-bold text-eastern-blue-900 mb-3 text-sm uppercase tracking-wide">
+                            Bahan-bahan
+                          </h5>
+                          <div className="space-y-2">
+                            {(mealSlot.meal?.ingredients || []).map((ingredient: string, i: number) => (
+                              <div key={i} className="flex items-start gap-2">
+                                <div className="w-1.5 h-1.5 bg-eastern-blue-500 rounded-full mt-2 flex-shrink-0"></div>
+                                <span className="text-sm text-gray-700 flex-1">{ingredient}</span>
                               </div>
+                            ))}
+                          </div>
+                          {mealSlot.meal?.portion && (
+                            <div className="mt-3 pt-3 border-t border-gray-200">
+                              <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Porsi: </span>
+                              <span className="text-sm text-gray-800 font-medium">{mealSlot.meal.portion}</span>
                             </div>
                           )}
                         </div>
 
-                        {/* Cara Pembuatan */}
-                        {mealSlot.meal?.instructions && Array.isArray(mealSlot.meal.instructions) && (
-                          <div className="mt-4">
-                            <h5 className="font-semibold text-eastern-blue-800 mb-2">Cara Pembuatan:</h5>
-                            <ol className="list-decimal list-inside text-sm text-eastern-blue-700 bg-eastern-blue-50 p-3 rounded-lg space-y-1 break-words">
-                              {mealSlot.meal.instructions.map((step: string, i: number) => (
-                                <li key={i} className="break-words">{step}</li>
-                              ))}
-                            </ol>
+                        {/* Kandungan Gizi */}
+                        {mealSlot.meal?.nutrition && (
+                          <div className="bg-white p-4 rounded-lg border border-gray-200">
+                            <h5 className="font-bold text-eastern-blue-900 mb-3 text-sm uppercase tracking-wide">
+                              Informasi Gizi
+                            </h5>
+                            <div className="grid grid-cols-2 gap-3">
+                              {mealSlot.meal.nutrition.energy_kcal && (
+                                <div className="text-center p-3 bg-orange-50 rounded-lg">
+                                  <div className="text-2xl font-bold text-orange-600">
+                                    {mealSlot.meal.nutrition.energy_kcal}
+                                  </div>
+                                  <div className="text-xs text-gray-600 mt-1">Kalori (kkal)</div>
+                                </div>
+                              )}
+                              {mealSlot.meal.nutrition.protein_g && (
+                                <div className="text-center p-3 bg-blue-50 rounded-lg">
+                                  <div className="text-2xl font-bold text-blue-600">
+                                    {mealSlot.meal.nutrition.protein_g}
+                                  </div>
+                                  <div className="text-xs text-gray-600 mt-1">Protein (g)</div>
+                                </div>
+                              )}
+                              {mealSlot.meal.nutrition.carbs_g && (
+                                <div className="text-center p-3 bg-green-50 rounded-lg">
+                                  <div className="text-2xl font-bold text-green-600">
+                                    {mealSlot.meal.nutrition.carbs_g}
+                                  </div>
+                                  <div className="text-xs text-gray-600 mt-1">Karbohidrat (g)</div>
+                                </div>
+                              )}
+                              {mealSlot.meal.nutrition.fat_g && (
+                                <div className="text-center p-3 bg-yellow-50 rounded-lg">
+                                  <div className="text-2xl font-bold text-yellow-600">
+                                    {mealSlot.meal.nutrition.fat_g}
+                                  </div>
+                                  <div className="text-xs text-gray-600 mt-1">Lemak (g)</div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Cara Pembuatan - Accordion */}
+                        {mealSlot.meal?.instructions && Array.isArray(mealSlot.meal.instructions) && mealSlot.meal.instructions.length > 0 && (
+                          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                            <button
+                              onClick={() => setExpandedInstructions(prev => ({
+                                ...prev,
+                                [idx]: !prev[idx]
+                              }))}
+                              className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition-colors"
+                            >
+                              <h5 className="font-bold text-eastern-blue-900 text-sm uppercase tracking-wide">
+                                Cara Pembuatan
+                              </h5>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-gray-500">
+                                  {mealSlot.meal.instructions.length} langkah
+                                </span>
+                                {expandedInstructions[idx] ? (
+                                  <ChevronUp className="w-5 h-5 text-eastern-blue-600" />
+                                ) : (
+                                  <ChevronDown className="w-5 h-5 text-eastern-blue-600" />
+                                )}
+                              </div>
+                            </button>
+                            
+                            {expandedInstructions[idx] && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.3 }}
+                                className="border-t border-gray-200"
+                              >
+                                <div className="p-4 space-y-3">
+                                  {mealSlot.meal.instructions.map((step: string, i: number) => (
+                                    <div key={i} className="flex gap-3">
+                                      <div className="flex-shrink-0 w-7 h-7 rounded-full bg-eastern-blue-600 text-white flex items-center justify-center text-sm font-bold">
+                                        {i + 1}
+                                      </div>
+                                      <p className="flex-1 text-sm text-gray-700 leading-relaxed pt-1">
+                                        {step}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </motion.div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1007,40 +1052,86 @@ function MenuPlanContent() {
 
             {/* Rekomendasi Umum */}
             {menuResponse && !generatingMenu && menuResponse.recommendation && (
-              <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-                <h3 className="text-xl font-bold text-purple-900 mb-4">💡 Rekomendasi dari Ahli Gizi</h3>
-                <p className="text-purple-800 whitespace-pre-line">{menuResponse.recommendation}</p>
+              <Card className="p-6 bg-gradient-to-br from-purple-50 to-purple-100 border-2 border-purple-200">
+                <h3 className="text-lg font-bold text-purple-900 mb-3 uppercase tracking-wide">Rekomendasi Ahli Gizi</h3>
+                <p className="text-sm text-purple-900 leading-relaxed whitespace-pre-line">{menuResponse.recommendation}</p>
               </Card>
             )}
 
             {/* Data summary */}
-            <div className="text-left bg-eastern-blue-50 p-4 rounded-lg mt-6 break-words">
-              <h4 className="font-semibold text-eastern-blue-900 mb-2">📊 Data yang digunakan:</h4>
+            <div className="bg-white border-2 border-eastern-blue-200 p-5 rounded-lg mt-6">
+              <h4 className="font-bold text-eastern-blue-900 mb-3 text-sm uppercase tracking-wide">Data Profil Anak</h4>
               {user && selectedChild ? (
-                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
-                  <p className="break-words"><span className="font-medium">Nama:</span> {selectedChild.name}</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Nama</span>
+                    <span className="font-semibold text-gray-900">{selectedChild.name}</span>
+                  </div>
                   {selectedChild.gender && (
-                    <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {selectedChild.gender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
+                    <div className="flex justify-between py-2 border-b border-gray-200">
+                      <span className="text-gray-600">Jenis Kelamin</span>
+                      <span className="font-semibold text-gray-900">{selectedChild.gender === 'laki-laki' ? 'Laki-laki' : 'Perempuan'}</span>
+                    </div>
                   )}
                   {selectedChild.birth_date && (
-                    <p className="break-words"><span className="font-medium">Usia:</span> {calculateAge(selectedChild.birth_date)}</p>
+                    <div className="flex justify-between py-2 border-b border-gray-200">
+                      <span className="text-gray-600">Usia</span>
+                      <span className="font-semibold text-gray-900">{calculateAge(selectedChild.birth_date)}</span>
+                    </div>
                   )}
-                  {selectedChild.weight && <p className="break-words"><span className="font-medium">Berat:</span> {selectedChild.weight} kg</p>}
-                  {selectedChild.height && <p className="break-words"><span className="font-medium">Tinggi:</span> {selectedChild.height} cm</p>}
+                  {selectedChild.weight && (
+                    <div className="flex justify-between py-2 border-b border-gray-200">
+                      <span className="text-gray-600">Berat Badan</span>
+                      <span className="font-semibold text-gray-900">{selectedChild.weight} kg</span>
+                    </div>
+                  )}
+                  {selectedChild.height && (
+                    <div className="flex justify-between py-2 border-b border-gray-200">
+                      <span className="text-gray-600">Tinggi Badan</span>
+                      <span className="font-semibold text-gray-900">{selectedChild.height} cm</span>
+                    </div>
+                  )}
                   {selectedChild.allergies && selectedChild.allergies.length > 0 && (
-                    <p className="break-words"><span className="font-medium">Alergi:</span> {selectedChild.allergies.join(', ')}</p>
+                    <div className="flex justify-between py-2 border-b border-gray-200 md:col-span-2">
+                      <span className="text-gray-600">Alergi</span>
+                      <span className="font-semibold text-gray-900">{selectedChild.allergies.join(', ')}</span>
+                    </div>
                   )}
                 </div>
               ) : (
-                <div className="text-sm text-eastern-blue-700 space-y-1 break-words">
-                  <p className="break-words"><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
-                  <p className="break-words"><span className="font-medium">Anak:</span> {guestData.childName}</p>
-                  <p className="break-words"><span className="font-medium">Jenis Kelamin:</span> {guestData.childGender === 'laki-laki' ? '👦 Laki-laki' : '👧 Perempuan'}</p>
-                  <p className="break-words"><span className="font-medium">Usia:</span> {guestData.childAge} bulan</p>
-                  <p className="break-words"><span className="font-medium">Berat:</span> {guestData.childWeight} kg</p>
-                  <p className="break-words"><span className="font-medium">Tinggi:</span> {guestData.childHeight} cm</p>
-                  <p className="break-words"><span className="font-medium">Tipe Daerah:</span> {regionOptions.find(r => r.value === guestData.region)?.icon} {regionOptions.find(r => r.value === guestData.region)?.label}</p>
-                  <p className="break-words"><span className="font-medium">Alergi:</span> {guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Nama Ibu</span>
+                    <span className="font-semibold text-gray-900">{guestData.motherName}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Nama Anak</span>
+                    <span className="font-semibold text-gray-900">{guestData.childName}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Jenis Kelamin</span>
+                    <span className="font-semibold text-gray-900">{guestData.childGender === 'laki-laki' ? 'Laki-laki' : 'Perempuan'}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Usia</span>
+                    <span className="font-semibold text-gray-900">{guestData.childAge} bulan</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Berat Badan</span>
+                    <span className="font-semibold text-gray-900">{guestData.childWeight} kg</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Tinggi Badan</span>
+                    <span className="font-semibold text-gray-900">{guestData.childHeight} cm</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Tipe Daerah</span>
+                    <span className="font-semibold text-gray-900">{regionOptions.find(r => r.value === guestData.region)?.label}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-gray-200">
+                    <span className="text-gray-600">Alergi</span>
+                    <span className="font-semibold text-gray-900">{guestData.allergies.length > 0 ? guestData.allergies.join(', ') : 'Tidak ada'}</span>
+                  </div>
                 </div>
               )}
             </div>
