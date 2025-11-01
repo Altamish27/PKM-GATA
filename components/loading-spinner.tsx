@@ -49,7 +49,7 @@ interface MenuGenerationLoadingProps {
 }
 
 const nutritionTips = [
-  "💡 MPASI sebaiknya diberikan saat bayi berusia 6 bulan",
+  "  MPASI sebaiknya diberikan saat bayi berusia 6 bulan",
   "🥄 Mulai dengan 2-3 sendok makan, tingkatkan secara bertahap",
   "🌈 Variasi warna makanan = variasi nutrisi untuk si kecil",
   "🍎 Berikan makanan baru satu per satu dengan jeda 3-5 hari",

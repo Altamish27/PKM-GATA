@@ -810,7 +810,7 @@ export default function PlannerPage() {
             transition={{ duration: 0.6, delay: 0.3 }}
             className="mt-12 bg-gradient-to-br from-eastern-blue-50 to-eastern-blue-100 rounded-3xl p-8 border-2 border-eastern-blue-200"
           >
-            <h3 className="text-2xl font-bold text-eastern-blue-900 mb-6">💡 Rekomendasi Umum</h3>
+            <h3 className="text-2xl font-bold text-eastern-blue-900 mb-6">  Rekomendasi Umum</h3>
             <div className="prose prose-blue max-w-none">
               <p className="text-eastern-blue-700 leading-relaxed">{menuData.rekomendasi_umum}</p>
             </div>

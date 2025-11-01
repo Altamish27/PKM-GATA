@@ -62,7 +62,7 @@ export default function TestMenuPage() {
               onClick={loadSampleData}
               className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white px-8 py-6 text-lg hover:from-eastern-blue-600 hover:to-eastern-blue-700"
             >
-              📋 Muat Data Sample & Lihat Menu
+                Muat Data Sample & Lihat Menu
             </Button>
             
             <div className="mt-8 p-6 bg-gray-50 rounded-xl text-left">

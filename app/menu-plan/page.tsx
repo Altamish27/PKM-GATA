@@ -156,7 +156,7 @@ function MenuPlanContent() {
     setGenerationMessage("Mempersiapkan data anak...")
     
     console.log('🚀 [MENU-PLAN] Memulai generate menu plan...')
-    console.log('📋 [MENU-PLAN] Data anak:', {
+    console.log('  [MENU-PLAN] Data anak:', {
       umur: `${childData.age} bulan`,
       beratBadan: `${childData.weight} kg`,
       tinggiBadan: `${childData.height} cm`,
@@ -236,7 +236,7 @@ function MenuPlanContent() {
       
       const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(2)
       console.log(`✅ [MENU-PLAN] Response diterima dalam ${elapsedTime} detik`)
-      console.log('📊 [MENU-PLAN] Response structure:', response)
+      console.log('  [MENU-PLAN] Response structure:', response)
       
       if (response.status === 'success' && response.data) {
         console.log('🍽️  [MENU-PLAN] Menu data received:', Object.keys(response.data))
@@ -389,6 +389,19 @@ function MenuPlanContent() {
     }
   }
 
+  // Format age from months (number) to readable string
+  const formatAgeFromMonths = (ageInMonths: number | null | undefined) => {
+    if (!ageInMonths) return 'Usia tidak diketahui'
+    
+    if (ageInMonths < 12) {
+      return `${ageInMonths} bulan`
+    } else {
+      const years = Math.floor(ageInMonths / 12)
+      const remainingMonths = ageInMonths % 12
+      return remainingMonths > 0 ? `${years} tahun ${remainingMonths} bulan` : `${years} tahun`
+    }
+  }
+
   const handleGuestInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setGuestData(prev => ({
@@ -530,10 +543,18 @@ function MenuPlanContent() {
   }
 
   // RESULTS PAGE - Show recommendations (step 6) - CHECK THIS FIRST!
-  if (guestStep === 6 && menuResponse) {
+  if (guestStep === 6) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-white via-eastern-blue-50 to-eastern-blue-100 pt-24 pb-12">
-        <div className="container mx-auto max-w-6xl">
+        {/* Show loading animation when generating */}
+        <MenuGenerationLoading 
+          isVisible={generatingMenu} 
+          progress={generationProgress}
+          message={generationMessage}
+          isSuccess={generationSuccess}
+        />
+        
+        <div className={`container mx-auto max-w-6xl ${generatingMenu ? 'hidden' : 'block'}`}>
           <div className="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 sm:gap-4 mb-8 px-4">
             <Button
               onClick={() => {
@@ -575,15 +596,14 @@ function MenuPlanContent() {
                 // Small delay to ensure UI updates
                 await new Promise(resolve => setTimeout(resolve, 100))
                 
-                if (selectedChild && selectedChild.birth_date) {
-                  const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
+                if (selectedChild && selectedChild.age) {
                   await generateMenuFromAPI({
-                    age: ageInMonths,
+                    age: selectedChild.age,
                     weight: selectedChild.weight || 8,
                     height: selectedChild.height || 70,
                     allergies: selectedChild.allergies || [],
                     gender: selectedChild.gender || 'laki-laki',
-                    region: 'Pesisir',
+                    region: selectedChild.region || 'Pesisir',
                     childName: selectedChild.name,
                     motherName: user?.email || ''
                   })
@@ -609,7 +629,7 @@ function MenuPlanContent() {
                   Generating...
                 </>
               ) : (
-                <>🔄 Generate Menu Baru</>
+                <>Generate Menu Baru</>
               )}
             </Button>
           </div>
@@ -631,14 +651,6 @@ function MenuPlanContent() {
                 )}
               </p>
             </div>
-
-            {/* Menu Generation Loading */}
-            <MenuGenerationLoading 
-              isVisible={generatingMenu} 
-              progress={generationProgress}
-              message={generationMessage}
-              isSuccess={generationSuccess}
-            />
             
             {/* Show spinner when waiting for menu but not actively generating */}
             {!menuResponse && !generatingMenu && !apiError && (
@@ -660,7 +672,7 @@ function MenuPlanContent() {
                     {/* Helpful tips */}
                     {(apiError.includes('504') || apiError.includes('timeout') || apiError.includes('cold start')) && (
                       <div className="bg-white bg-opacity-50 p-3 rounded-lg mb-3 text-sm">
-                        <p className="font-semibold mb-2">💡 Tips:</p>
+                        <p className="font-semibold mb-2">  Tips:</p>
                         <ul className="list-disc list-inside space-y-1 text-orange-800">
                           <li>Backend Azure membutuhkan waktu untuk "bangun" (cold start)</li>
                           <li>Percobaan kedua biasanya lebih cepat dan berhasil</li>
@@ -679,15 +691,14 @@ function MenuPlanContent() {
                     
                     await new Promise(resolve => setTimeout(resolve, 100))
                     
-                    if (selectedChild && selectedChild.birth_date) {
-                      const ageInMonths = calculateAgeInMonths(selectedChild.birth_date)
+                    if (selectedChild && selectedChild.age) {
                       await generateMenuFromAPI({
-                        age: ageInMonths,
+                        age: selectedChild.age,
                         weight: selectedChild.weight || 8,
                         height: selectedChild.height || 70,
                         allergies: selectedChild.allergies || [],
                         gender: selectedChild.gender || 'laki-laki',
-                        region: 'Pesisir',
+                        region: selectedChild.region || 'Pesisir',
                         childName: selectedChild.name,
                         motherName: user?.email || ''
                       })
@@ -728,7 +739,7 @@ function MenuPlanContent() {
                 {/* Display nutrition requirements */}
                 {menuResponse.data.daily_summary && (
                   <Card className="p-6 bg-gradient-to-r from-green-50 to-green-100 border-green-200">
-                    <h3 className="text-xl font-bold text-green-900 mb-4">📊 Kebutuhan Gizi Harian</h3>
+                    <h3 className="text-xl font-bold text-green-900 mb-4">  Kebutuhan Gizi Harian</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                       <div className="bg-white p-3 rounded-lg shadow">
                         <div className="text-sm text-green-700">Energi</div>
@@ -772,7 +783,7 @@ function MenuPlanContent() {
                 {/* Tabel Ringkasan Menu */}
                 <Card className="p-4 md:p-6 bg-white border-2 border-eastern-blue-200">
                   <h3 className="text-lg md:text-xl font-bold text-eastern-blue-900 mb-4 text-center">
-                    📋 Ringkasan Menu Harian
+                      Ringkasan Menu Harian
                   </h3>
                   <div className="overflow-x-auto -mx-2 md:mx-0">
                     <table className="w-full border-collapse">
@@ -871,7 +882,7 @@ function MenuPlanContent() {
                     </table>
                   </div>
                   <p className="text-xs md:text-sm text-eastern-blue-600 mt-4 text-center px-2">
-                    💡 Scroll ke bawah untuk melihat detail resep, bahan, dan cara pembuatan
+                      Scroll ke bawah untuk melihat detail resep, bahan, dan cara pembuatan
                   </p>
                 </Card>
 
@@ -1073,10 +1084,10 @@ function MenuPlanContent() {
                       <span className="font-semibold text-gray-900">{selectedChild.gender === 'laki-laki' ? 'Laki-laki' : 'Perempuan'}</span>
                     </div>
                   )}
-                  {selectedChild.birth_date && (
+                  {selectedChild.age && (
                     <div className="flex justify-between py-2 border-b border-gray-200">
                       <span className="text-gray-600">Usia</span>
-                      <span className="font-semibold text-gray-900">{calculateAge(selectedChild.birth_date)}</span>
+                      <span className="font-semibold text-gray-900">{selectedChild.age ? formatAgeFromMonths(selectedChild.age) : '-'}</span>
                     </div>
                   )}
                   {selectedChild.weight && (
@@ -1222,7 +1233,7 @@ function MenuPlanContent() {
                           <div>
                             <h3 className="text-lg font-bold text-eastern-blue-900">{child.name}</h3>
                             <p className="text-eastern-blue-600 text-sm">
-                              {child.birth_date ? calculateAge(child.birth_date) : 'Tanggal lahir belum diisi'}
+                              {child.age ? formatAgeFromMonths(child.age) : 'Usia belum diisi'}
                             </p>
                           </div>
                         </div>
@@ -1230,15 +1241,11 @@ function MenuPlanContent() {
                       </div>
                       
                       <div className="space-y-2 text-sm text-eastern-blue-700 mb-4">
-                        {child.birth_date && (
+                        {child.age && (
                           <div className="flex justify-between">
-                            <span>Lahir:</span>
+                            <span>Usia:</span>
                             <span className="font-medium">
-                              {new Date(child.birth_date).toLocaleDateString('id-ID', {
-                                day: 'numeric',
-                                month: 'short',
-                                year: 'numeric'
-                              })}
+                              {child.age ? formatAgeFromMonths(child.age) : '-'}
                             </span>
                           </div>
                         )}
@@ -1654,7 +1661,7 @@ function MenuPlanContent() {
                   </div>
 
                   <div className="bg-eastern-blue-50 p-4 rounded-lg">
-                    <h4 className="font-semibold text-eastern-blue-900 mb-2">📋 Ringkasan Data:</h4>
+                    <h4 className="font-semibold text-eastern-blue-900 mb-2">  Ringkasan Data:</h4>
                     <div className="text-sm text-eastern-blue-700 space-y-1">
                       <p><span className="font-medium">Ibu:</span> {guestData.motherName}</p>
                       <p><span className="font-medium">Anak:</span> {guestData.childName}</p>
