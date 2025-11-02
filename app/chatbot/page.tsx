@@ -3,14 +3,21 @@
 import { useState, useRef, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
-import { ChevronLeft, Send, MessageCircle } from "lucide-react"
+import { ChevronLeft, Send, MessageCircle, Wifi, WifiOff } from "lucide-react"
 import Link from "next/link"
+import { sendChatMessage, checkChatbotStatus, type ChatMessage as APIChatMessage } from "@/lib/chatbot-api"
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
+// Force dynamic rendering
+export const dynamic = 'force-dynamic'
 
 interface Message {
   id: string
   text: string
   sender: "user" | "bot"
   timestamp: Date
+  sourcesUsed?: number
 }
 
 export default function ChatbotPage() {
@@ -24,7 +31,29 @@ export default function ChatbotPage() {
   ])
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [isConnected, setIsConnected] = useState(false)
+  const [isCheckingStatus, setIsCheckingStatus] = useState(true)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // Check chatbot status on mount
+  useEffect(() => {
+    const checkStatus = async () => {
+      try {
+        const status = await checkChatbotStatus()
+        setIsConnected(status.ready === true)
+        console.log('✅ Chatbot connected:', status)
+      } catch (error) {
+        console.error('⚠️ Chatbot backend not available:', error)
+        // Fallback to demo mode
+        setIsConnected(false)
+        console.log('📝 Running in demo mode (hardcoded responses)')
+      } finally {
+        setIsCheckingStatus(false)
+      }
+    }
+    
+    checkStatus()
+  }, [])
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -41,15 +70,27 @@ export default function ChatbotPage() {
     "Cara mendeteksi alergi?",
   ]
 
-  const botResponses: { [key: string]: string } = {
-    "kapan harus mulai mpasi":
-      "Anak biasanya siap MPASI pada usia 6 bulan. Tanda-tandanya: dapat duduk tegak, hilang refleks dorong, dan tertarik pada makanan orang lain.",
-    "anak alergi telur":
-      "Jika alergi telur, ada banyak alternatif protein seperti daging, ikan, ayam, tahu, dan kacang-kacangan yang sudah dihancurkan.",
-    "porsi mpasi":
-      "Mulai dengan 2-3 sendok makan di awal, tingkatkan ke 5-7 sendok pada minggu ke-2, dan normal 3x makan utama plus 2-3x snack seiring pertumbuhan.",
-    "cara mendeteksi alergi":
-      "Tanda alergi: ruam kulit, pembengkakan bibir/lidah, muntah, diare, batuk, atau sesak napas. Jika ada, hentikan makanan tersebut dan konsultasi dokter.",
+  // Fallback responses when backend not available
+  const getDemoResponse = (userInput: string): string => {
+    const lowerInput = userInput.toLowerCase()
+    
+    if (lowerInput.includes('mpasi') || lowerInput.includes('mulai')) {
+      return "Bayi biasanya siap mulai MPASI pada usia 6 bulan 👶 Tanda-tandanya: dapat duduk tegak dengan bantuan, hilang refleks dorong, dan tertarik pada makanan. Selalu konsultasi dengan dokter anak untuk memastikan kesiapan bayi Anda! ✅"
+    }
+    
+    if (lowerInput.includes('alergi') || lowerInput.includes('telur')) {
+      return "Jika anak alergi telur 🥚, ada banyak alternatif protein seperti: daging ayam 🍗, ikan 🐟, tahu, tempe, dan kacang-kacangan yang sudah dihancurkan. Perkenalkan satu per satu dengan jarak 3-5 hari untuk monitor reaksi alergi. Konsultasi dengan dokter untuk penanganan yang tepat! 💙"
+    }
+    
+    if (lowerInput.includes('porsi') || lowerInput.includes('banyak')) {
+      return "Porsi MPASI disesuaikan dengan usia 🍽️:\n• 6-8 bulan: 2-3 sendok makan, 2-3x sehari\n• 9-11 bulan: 1/2 mangkuk (125ml), 3-4x sehari\n• 12-23 bulan: 3/4-1 mangkuk (175-250ml), 3-4x sehari\nTambah snack bergizi 1-2x sehari. Ikuti tanda lapar-kenyang bayi ya! 👍"
+    }
+    
+    if (lowerInput.includes('deteksi') || lowerInput.includes('tanda')) {
+      return "Tanda alergi makanan yang perlu diperhatikan ⚠️:\n• Ruam atau gatal di kulit\n• Pembengkakan bibir/wajah\n• Muntah atau diare\n• Sesak napas atau batuk\n• Rewel berlebihan\n\nJika muncul gejala, STOP makanan tersebut dan segera hubungi dokter! 🏥"
+    }
+    
+    return "Terima kasih atas pertanyaan Anda 🙏 Saat ini chatbot sedang dalam mode demo. Untuk jawaban yang lebih akurat dan personal, pastikan backend API terhubung. Untuk konsultasi mendalam, silakan hubungi dokter anak atau ahli gizi profesional. 💙"
   }
 
   const handleSendMessage = async () => {
@@ -63,31 +104,62 @@ export default function ChatbotPage() {
     }
 
     setMessages((prev) => [...prev, userMessage])
+    const currentInput = input
     setInput("")
     setIsLoading(true)
 
-    setTimeout(() => {
-      const lowerInput = input.toLowerCase()
-      let botResponse =
-        "Terima kasih atas pertanyaan Anda. Untuk pertanyaan lebih spesifik, silakan konsultasi dengan dokter anak atau ahli gizi profesional."
+    try {
+      let botResponseText: string
+      let sourcesUsed = 0
 
-      for (const [key, value] of Object.entries(botResponses)) {
-        if (lowerInput.includes(key)) {
-          botResponse = value
-          break
-        }
+      if (isConnected) {
+        // Try to use backend API
+        console.log('🚀 [CHATBOT] Sending message to API...')
+        
+        const apiHistory: APIChatMessage[] = messages.slice(1).map(msg => ({
+          sender: msg.sender,
+          text: msg.text
+        }))
+
+        const response = await sendChatMessage(currentInput, apiHistory)
+        console.log('✅ [CHATBOT] Response received from API')
+        
+        botResponseText = response.response
+        sourcesUsed = response.sources_used
+      } else {
+        // Fallback to demo mode
+        console.log('📝 [CHATBOT] Using demo mode (backend not available)')
+        await new Promise(resolve => setTimeout(resolve, 1000)) // Simulate delay
+        botResponseText = getDemoResponse(currentInput)
       }
 
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: botResponse,
+        text: botResponseText,
         sender: "bot",
         timestamp: new Date(),
+        sourcesUsed: sourcesUsed
       }
 
       setMessages((prev) => [...prev, botMessage])
+      
+    } catch (error) {
+      console.error('❌ [CHATBOT] Error:', error)
+      
+      // Try fallback response
+      console.log('🔄 [CHATBOT] Falling back to demo mode')
+      const fallbackMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: getDemoResponse(currentInput),
+        sender: "bot",
+        timestamp: new Date(),
+      }
+      
+      setMessages((prev) => [...prev, fallbackMessage])
+      setIsConnected(false) // Mark as disconnected for future messages
+    } finally {
       setIsLoading(false)
-    }, 1000)
+    }
   }
 
   const handleQuickQuestion = (question: string) => {
@@ -113,13 +185,30 @@ export default function ChatbotPage() {
         >
           {/* Header */}
           <div className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 px-8 py-8">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center">
-                <MessageCircle size={28} className="text-white" />
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center">
+                  <MessageCircle size={28} className="text-white" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-white">Asisten Gizi GATA</h1>
+                  <p className="text-eastern-blue-100 text-sm">
+                    {isCheckingStatus 
+                      ? "Menghubungkan..." 
+                      : isConnected 
+                        ? "🟢 Online" 
+                        : "🔴 Offline"}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-2xl font-bold text-white">Asisten Gizi GATA</h1>
-                <p className="text-eastern-blue-100 text-sm">Siap menjawab pertanyaan nutrisi Anda 24/7</p>
+              <div className="flex items-center gap-2">
+                {isCheckingStatus ? (
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
+                ) : isConnected ? (
+                  <Wifi className="text-white" size={24} />
+                ) : (
+                  <WifiOff className="text-red-300" size={24} />
+                )}
               </div>
             </div>
           </div>
@@ -143,14 +232,32 @@ export default function ChatbotPage() {
                         : "bg-white text-eastern-blue-900 rounded-tl-none border-2 border-eastern-blue-200"
                     }`}
                   >
-                    <p className="text-sm leading-relaxed">{message.text}</p>
-                    <p
-                      className={`text-xs mt-2 ${
-                        message.sender === "user" ? "text-eastern-blue-100" : "text-eastern-blue-500"
-                      }`}
-                    >
-                      {message.timestamp.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                    </p>
+                    {message.sender === "bot" ? (
+                      <div className="text-sm leading-relaxed prose prose-sm max-w-none prose-headings:font-bold prose-headings:text-eastern-blue-700 prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-strong:text-eastern-blue-700 prose-strong:font-semibold">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {message.text}
+                        </ReactMarkdown>
+                      </div>
+                    ) : (
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.text}</p>
+                    )}
+                    <div className="flex items-center justify-between mt-3 pt-2 border-t border-opacity-20" style={{borderColor: message.sender === "user" ? "rgba(255,255,255,0.3)" : "rgba(0,114,187,0.2)"}}>
+                      <p
+                        className={`text-xs ${
+                          message.sender === "user" ? "text-eastern-blue-100" : "text-eastern-blue-500"
+                        }`}
+                      >
+                        {message.timestamp.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                      {message.sender === "bot" && message.sourcesUsed && message.sourcesUsed > 0 && (
+                        <span className="text-xs text-eastern-blue-400 flex items-center gap-1">
+                          <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z"/>
+                          </svg>
+                          {message.sourcesUsed} sumber
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </motion.div>
               ))}
@@ -217,6 +324,7 @@ export default function ChatbotPage() {
                 onClick={handleSendMessage}
                 disabled={!input.trim() || isLoading}
                 className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white px-6 py-3 rounded-xl disabled:opacity-50 hover:shadow-lg transition-all"
+                title={!isConnected ? "Mode demo - Jawaban terbatas" : "Kirim pesan"}
               >
                 <Send size={20} />
               </Button>

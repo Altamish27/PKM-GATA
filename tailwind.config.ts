@@ -112,9 +112,33 @@ const config = {
       backgroundSize: {
         "grid-pattern": "40px 40px",
       },
+      typography: {
+        DEFAULT: {
+          css: {
+            maxWidth: 'none',
+            color: 'inherit',
+            a: {
+              color: 'inherit',
+              textDecoration: 'underline',
+            },
+            strong: {
+              fontWeight: '600',
+            },
+            'ul > li': {
+              paddingLeft: '0.25em',
+            },
+            'ol > li': {
+              paddingLeft: '0.25em',
+            },
+          },
+        },
+      },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    require('@tailwindcss/typography'),
+  ],
 } satisfies Config
 
 export default config

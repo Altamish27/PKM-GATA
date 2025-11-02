@@ -16,6 +16,7 @@ export function GataHeader() {
     { name: "Beranda", href: "/" },
     { name: "Edukasi", href: "/edukasi" },
     { name: "Rekomendasi Menu", href: "/menu-plan" },
+    { name: "Chatbot", href: "/chatbot" },
   ]
 
   return (

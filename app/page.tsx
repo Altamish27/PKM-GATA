@@ -2,13 +2,140 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { motion, useScroll, useTransform } from "framer-motion"
+import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
-import { Apple, BookOpen, Heart, ChevronRight, Sparkles, Users, Leaf, ArrowRight, MessageCircle } from "lucide-react"
-import { useState, useRef } from "react"
+import { Apple, BookOpen, Heart, ChevronRight, Sparkles, Users, Leaf, ArrowRight, MessageCircle, Send, X } from "lucide-react"
+import { useState, useRef, useEffect } from "react"
+import { sendChatMessage, checkChatbotStatus } from "@/lib/chatbot-api"
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
+interface Message {
+  id: string
+  text: string
+  sender: "user" | "bot"
+  timestamp: Date
+}
 
 export default function Home() {
   const [chatOpen, setChatOpen] = useState(false)
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: "1",
+      text: "Halo! 👋 Saya Asisten Gizi GATA. Ada yang bisa saya bantu tentang MPASI dan gizi anak?",
+      sender: "bot",
+      timestamp: new Date(),
+    },
+  ])
+  const [input, setInput] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
+  const [isConnected, setIsConnected] = useState(false)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // Check chatbot status on mount
+  useEffect(() => {
+    const checkStatus = async () => {
+      try {
+        const status = await checkChatbotStatus()
+        setIsConnected(status.ready === true)
+      } catch (error) {
+        console.log('⚠️ Chatbot backend not available, using demo mode')
+        setIsConnected(false)
+      }
+    }
+    if (chatOpen) {
+      checkStatus()
+    }
+  }, [chatOpen])
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+  }
+
+  useEffect(() => {
+    if (chatOpen) {
+      scrollToBottom()
+    }
+  }, [messages, chatOpen])
+
+  const getDemoResponse = (userInput: string): string => {
+    const lowerInput = userInput.toLowerCase()
+    
+    if (lowerInput.includes('mpasi') || lowerInput.includes('mulai')) {
+      return "**Kapan Mulai MPASI?** 👶\n\nBayi biasanya siap mulai MPASI pada **usia 6 bulan**. Tanda-tanda kesiapan:\n\n• Dapat duduk tegak dengan bantuan\n• Hilang refleks dorong lidah\n• Tertarik pada makanan\n\n💡 Selalu konsultasi dengan dokter anak!"
+    }
+    
+    if (lowerInput.includes('alergi') || lowerInput.includes('telur')) {
+      return "**Alternatif Protein untuk Alergi Telur** 🥚\n\nJika anak alergi telur, gunakan:\n\n• Daging ayam giling 🍗\n• Ikan salmon/tuna 🐟\n• Tahu & tempe\n• Kacang-kacangan (halus)\n\n⚠️ Perkenalkan satu per satu dengan jarak 3-5 hari!"
+    }
+    
+    if (lowerInput.includes('porsi') || lowerInput.includes('banyak')) {
+      return "**Porsi MPASI Sesuai Usia** 🍽️\n\n• **6-8 bulan**: 2-3 sdm, 2-3x/hari\n• **9-11 bulan**: 125ml, 3-4x/hari\n• **12-23 bulan**: 175-250ml, 3-4x/hari\n\n💡 Tambah snack 1-2x sehari!"
+    }
+    
+    return "Terima kasih! 🙏 Untuk jawaban lebih detail, pastikan backend chatbot terhubung. Atau kunjungi halaman chatbot lengkap untuk konsultasi lebih lanjut!"
+  }
+
+  const handleSendMessage = async () => {
+    if (!input.trim()) return
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      text: input,
+      sender: "user",
+      timestamp: new Date(),
+    }
+
+    setMessages((prev) => [...prev, userMessage])
+    const currentInput = input
+    setInput("")
+    setIsLoading(true)
+
+    try {
+      let botResponseText: string
+
+      if (isConnected) {
+        const apiHistory = messages.slice(1).map(msg => ({
+          sender: msg.sender,
+          text: msg.text
+        }))
+
+        const response = await sendChatMessage(currentInput, apiHistory)
+        botResponseText = response.response
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        botResponseText = getDemoResponse(currentInput)
+      }
+
+      const botMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: botResponseText,
+        sender: "bot",
+        timestamp: new Date(),
+      }
+
+      setMessages((prev) => [...prev, botMessage])
+      
+    } catch (error) {
+      console.error('❌ [CHATBOT] Error:', error)
+      const fallbackMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: getDemoResponse(currentInput),
+        sender: "bot",
+        timestamp: new Date(),
+      }
+      setMessages((prev) => [...prev, fallbackMessage])
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSendMessage()
+    }
+  }
 
   return (
     <main className="min-h-screen bg-white overflow-hidden">
@@ -25,46 +152,132 @@ export default function Home() {
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setChatOpen(!chatOpen)}
-        className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white shadow-lg hover:shadow-eastern-blue-500/50 flex items-center justify-center"
+        className="fixed bottom-6 right-6 z-50 w-16 h-16 rounded-full bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white shadow-2xl hover:shadow-eastern-blue-500/50 flex items-center justify-center transition-all"
+        aria-label="Open chatbot"
       >
-        <MessageCircle size={24} />
+        <MessageCircle size={28} />
       </motion.button>
 
       {/* Chat Dialog */}
-      {chatOpen && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 20 }}
-          className="fixed bottom-24 right-6 z-40 w-96 h-96 bg-white rounded-2xl shadow-2xl border-2 border-eastern-blue-200 flex flex-col overflow-hidden"
-        >
-          <div className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 p-4 text-white flex justify-between items-center">
-            <h3 className="text-body text-white">Asisten GATA</h3>
-            <button onClick={() => setChatOpen(false)} className="text-white hover:bg-eastern-blue-700 p-1 rounded">
-              ✕
-            </button>
-          </div>
-          <div className="flex-1 p-4 overflow-y-auto bg-eastern-blue-50">
-            <div className="space-y-3">
-              <div className="bg-eastern-blue-100 p-3 rounded-lg text-sm text-eastern-blue-900 rounded-tl-none">
-                Halo! Tanya apa saja tentang MPASI dan gizi anak. 
+      <AnimatePresence>
+        {chatOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ type: "spring", damping: 25, stiffness: 300 }}
+            className="fixed bottom-24 right-6 z-50 w-[380px] h-[500px] bg-white rounded-2xl shadow-2xl border-2 border-eastern-blue-200 flex flex-col overflow-hidden"
+          >
+            {/* Header */}
+            <div className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 p-4 text-white flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                  <MessageCircle size={20} />
+                </div>
+                <div>
+                  <h3 className="font-semibold">Asisten GATA</h3>
+                  <p className="text-xs text-white/80">
+                    {isConnected ? "🟢 Online" : "🔴 Offline"}
+                  </p>
+                </div>
               </div>
-            </div>
-          </div>
-          <div className="p-4 border-t border-eastern-blue-200">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Tanya..."
-                className="flex-1 px-3 py-2 border border-eastern-blue-200 rounded-lg text-sm focus:outline-none focus:border-eastern-blue-500"
-              />
-              <button className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white px-3 py-2 rounded-lg">
-                →
+              <button 
+                onClick={() => setChatOpen(false)} 
+                className="text-white hover:bg-white/20 p-2 rounded-lg transition-colors"
+                aria-label="Close chatbot"
+              >
+                <X size={20} />
               </button>
             </div>
-          </div>
-        </motion.div>
-      )}
+
+            {/* Messages Area */}
+            <div className="flex-1 p-4 overflow-y-auto bg-eastern-blue-50/30 space-y-3">
+              <AnimatePresence>
+                {messages.map((message) => (
+                  <motion.div
+                    key={message.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className={`flex ${message.sender === "user" ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[85%] px-4 py-3 rounded-2xl ${
+                        message.sender === "user"
+                          ? "bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white rounded-tr-none"
+                          : "bg-white text-eastern-blue-900 rounded-tl-none border border-eastern-blue-200 shadow-sm"
+                      }`}
+                    >
+                      {message.sender === "bot" ? (
+                        <div className="text-sm leading-relaxed prose prose-sm max-w-none prose-headings:text-eastern-blue-700 prose-headings:text-sm prose-headings:font-semibold prose-headings:mt-2 prose-headings:mb-1 prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-strong:text-eastern-blue-700 prose-strong:font-semibold">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {message.text}
+                          </ReactMarkdown>
+                        </div>
+                      ) : (
+                        <p className="text-sm leading-relaxed">{message.text}</p>
+                      )}
+                      <p className={`text-xs mt-2 ${message.sender === "user" ? "text-white/70" : "text-eastern-blue-400"}`}>
+                        {message.timestamp.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+
+              {isLoading && (
+                <motion.div 
+                  initial={{ opacity: 0 }} 
+                  animate={{ opacity: 1 }} 
+                  className="flex justify-start"
+                >
+                  <div className="bg-white border border-eastern-blue-200 px-4 py-3 rounded-2xl rounded-tl-none shadow-sm">
+                    <div className="flex gap-1.5">
+                      <div className="w-2 h-2 rounded-full bg-eastern-blue-500 animate-bounce"></div>
+                      <div className="w-2 h-2 rounded-full bg-eastern-blue-500 animate-bounce" style={{ animationDelay: "0.2s" }}></div>
+                      <div className="w-2 h-2 rounded-full bg-eastern-blue-500 animate-bounce" style={{ animationDelay: "0.4s" }}></div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Input Area */}
+            <div className="p-4 border-t border-eastern-blue-200 bg-white">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder="Tanya tentang MPASI..."
+                  disabled={isLoading}
+                  className="flex-1 px-4 py-2.5 border border-eastern-blue-200 rounded-xl text-sm focus:outline-none focus:border-eastern-blue-500 focus:ring-2 focus:ring-eastern-blue-200 disabled:bg-gray-50 disabled:cursor-not-allowed"
+                />
+                <button 
+                  onClick={handleSendMessage}
+                  disabled={isLoading || !input.trim()}
+                  className="bg-gradient-to-r from-eastern-blue-500 to-eastern-blue-600 text-white p-2.5 rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                  aria-label="Send message"
+                >
+                  <Send size={20} />
+                </button>
+              </div>
+              <div className="mt-2 text-center">
+                <Link 
+                  href="/chatbot" 
+                  className="text-xs text-eastern-blue-600 hover:text-eastern-blue-700 hover:underline"
+                  onClick={() => setChatOpen(false)}
+                >
+                  Buka halaman chatbot lengkap →
+                </Link>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   )
 }
